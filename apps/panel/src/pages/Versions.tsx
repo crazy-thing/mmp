@@ -1,11 +1,12 @@
 import type { AdminPack, AdminRelease, ChannelName } from '@mmp/schema';
 import { useCallback, useEffect, useState } from 'react';
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router';
-import { api, errorMessage } from '../api';
+import { Eye, EyeOff } from 'lucide-react';
+import { api, errorMessage, mediaUrl } from '../api';
 import PackSidebar from '../components/PackSidebar';
 import Shell from '../components/Shell';
 import { notify } from '../components/Toast';
-import { Frame } from '../components/ui';
+import { ChangelogListItem, importLabel, majorStyle, releaseTitle } from '../components/ReleaseCards';
 import { usePolling, useRefreshOnFocus } from '../hooks';
 import { usePacks } from '../packs';
 
@@ -31,51 +32,6 @@ function formatBytes(bytes: number): string {
   if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
   if (bytes < 1024 ** 3) return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
   return `${(bytes / 1024 ** 3).toFixed(2)} GB`;
-}
-
-const PILL = 'flex h-[20px] w-[114px] items-center justify-center rounded-[5px] text-[15px] font-semibold leading-none';
-
-/** Status column: channel pill once imported, otherwise the import state. */
-function StatusPill({ release, pack, onMakeCurrent }: { release: AdminRelease; pack: AdminPack; onMakeCurrent: () => void }) {
-  if (release.status === 'importing') {
-    return <span className={`${PILL} bg-[#1e4a7a] text-white`}>Importing {Math.round(release.importProgress * 100)}%</span>;
-  }
-  if (release.status === 'needs_files') {
-    return <span className={`${PILL} bg-[#8a5a12] text-white`} title="Some mods must be uploaded by hand. Open the version to add them.">Needs Files</span>;
-  }
-  if (release.status === 'failed') {
-    return <span className={`${PILL} bg-[#7a2a2a] text-white`} title={release.error ?? ''}>Import Failed</span>;
-  }
-  if (pack.channels.stable === release.id) return <span className={`${PILL} bg-mm-released text-white`}>Current</span>;
-  if (pack.channels.dev === release.id) {
-    return (
-      <button type="button" className={`${PILL} bg-mm-dev text-white`} onClick={onMakeCurrent} title="On the Dev Build channel. Click to make it Current.">
-        Dev Build
-      </button>
-    );
-  }
-  return (
-    <button type="button" className={`${PILL} bg-mm-off text-[#7c7c7c] hover:text-white`} onClick={onMakeCurrent}>
-      Make Current
-    </button>
-  );
-}
-
-function IconButton({ src, label, onClick }: { src: string; label: string; onClick: () => void }) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      title={label}
-      onClick={(e) => {
-        e.stopPropagation();
-        onClick();
-      }}
-      className="flex size-[27px] shrink-0 items-center justify-center transition hover:brightness-125"
-    >
-      <img src={src} alt="" width={27} height={27} />
-    </button>
-  );
 }
 
 export default function Versions() {
@@ -136,17 +92,6 @@ export default function Versions() {
     }
   };
 
-  const remove = async (release: AdminRelease) => {
-    if (!confirm(`Delete ${release.name}? This can't be undone.`)) return;
-    try {
-      await api.deleteRelease(release.id);
-      if (selectedId === release.id) setParams({}, { replace: true });
-      await Promise.all([refresh(), load()]);
-    } catch (err) {
-      notify(errorMessage(err));
-    }
-  };
-
   const sidebar = (
     <PackSidebar
       activeId={id ?? null}
@@ -159,153 +104,181 @@ export default function Versions() {
 
   return (
     <Shell sidebar={sidebar}>
-      <Frame className="absolute left-[28px] top-[25px] h-[753px] w-[1375px] rounded-[25px] backdrop-blur-[50px]">
-        {/* Table header */}
-        <div className="absolute left-[15px] top-[14px] flex h-[46px] w-[681px] items-center rounded-t-[10px] bg-mm-surface text-[20px] font-semibold leading-none">
-          <img src="/ui/head-eye.svg" alt="" width={27} height={27} title="Changelog shown in the launcher" className="ml-[13px]" />
-          <span className="ml-[22px] w-[143px]">Version #</span>
-          <span className="w-[245px]">File Name</span>
-          <span className="w-[148px]">Status</span>
-          <img src="/ui/head-edit.svg" alt="" width={27} height={27} />
-          <img src="/ui/head-delete.svg" alt="" width={27} height={27} className="ml-[15px]" />
+      {fetched && sorted.length === 0 ? (
+        <div className="flex size-full flex-col items-center justify-center gap-[16px] text-[20px] text-[#6b6b6b]">
+          <p>No versions yet.</p>
+          <button
+            type="button"
+            className="h-[37px] rounded-[10px] bg-mm-accent px-[20px] font-semibold text-white"
+            onClick={() => navigate(`/packs/${id}/versions/new`)}
+          >
+            Add the first version
+          </button>
         </div>
-
-        {/* Rows */}
-        <div className="absolute left-[15px] top-[76px] flex h-[660px] w-[681px] flex-col gap-[2px] overflow-y-auto rounded-b-[25px] pt-[4px]">
-          {fetched && sorted.length === 0 && (
-            <div className="flex flex-1 flex-col items-center justify-center gap-[16px] text-[20px] text-[#6b6b6b]">
-              <p>No versions yet.</p>
-              <button
-                type="button"
-                className="h-[37px] rounded-[10px] bg-mm-accent px-[20px] font-semibold text-white"
-                onClick={() => navigate(`/packs/${id}/versions/new`)}
-              >
-                Add the first version
-              </button>
-            </div>
+      ) : (
+        <>
+          {pack && selected && (
+            <VersionDetail
+              release={selected}
+              pack={pack}
+              onToggleVisible={() => toggleVisible(selected)}
+              onChannel={(channel, on) => setChannel(selected, channel, on)}
+              onEdit={() => navigate(`/packs/${id}/versions/${selected.id}`)}
+            />
           )}
-          {pack &&
-            sorted.map((release) => {
-              const active = selected?.id === release.id;
-              return (
-                <div
-                  key={release.id}
-                  onClick={() => select(release)}
-                  className={`flex h-[38px] w-full shrink-0 cursor-pointer items-center rounded-[5px] text-[20px] leading-none ${
-                    active ? 'bg-mm-frame' : 'hover:bg-mm-surface'
-                  }`}
-                >
-                  <IconButton
-                    src={release.changelogVisible ? '/ui/row-eye.svg' : '/ui/head-eye.svg'}
-                    label={release.changelogVisible ? 'Changelog shown in the launcher. Click to hide it.' : 'Changelog hidden. Click to show it in the launcher.'}
-                    onClick={() => toggleVisible(release)}
-                  />
-                  <span className="ml-[22px] w-[143px] truncate pr-[10px]" title={release.name}>
-                    {release.name}
-                  </span>
-                  <span className="w-[245px] truncate pr-[12px]" title={release.sourceFilename}>
-                    {release.sourceFilename || '—'}
-                  </span>
-                  <span className="w-[148px]" onClick={(e) => e.stopPropagation()}>
-                    <StatusPill release={release} pack={pack} onMakeCurrent={() => setChannel(release, 'stable', true)} />
-                  </span>
-                  <IconButton src="/ui/row-edit.svg" label="Edit version" onClick={() => navigate(`/packs/${id}/versions/${release.id}`)} />
-                  <span className="ml-[15px]">
-                    <IconButton src="/ui/row-delete.svg" label="Delete version" onClick={() => remove(release)} />
-                  </span>
-                </div>
-              );
-            })}
-        </div>
 
-        {/* Changelog preview */}
-        <div className="absolute left-[721px] top-[14px] flex h-[46px] w-[637px] items-center justify-center rounded-t-[10px] bg-mm-surface text-[20px] font-semibold leading-none">
-          Changelog Preview
-        </div>
-        <div className="absolute left-[721px] top-[76px] flex h-[660px] w-[637px] flex-col overflow-hidden rounded-b-[25px] bg-mm-surface">
-          {!selected || !pack ? (
-            <div className="flex flex-1 items-center justify-center text-[20px] text-[#6b6b6b]">Wow, such empty!</div>
-          ) : (
-            <>
-              <div className="flex shrink-0 items-start justify-between px-[17px] pt-[14px] text-[20px] font-semibold leading-none">
-                <span className="truncate pr-[20px]">{selected.name}</span>
-                <span className="shrink-0">{selected.displayDate}</span>
-              </div>
-
-              <div className="mt-[14px] flex shrink-0 flex-wrap items-center gap-[8px] px-[17px] text-[15px] leading-none text-mm-muted">
-                <ChannelToggle
-                  label="Current"
-                  on={pack.channels.stable === selected.id}
-                  color="bg-mm-released"
-                  onToggle={(on) => setChannel(selected, 'stable', on)}
-                  title="Every player who can see this pack gets this version."
-                />
-                <ChannelToggle
-                  label="Dev Build"
-                  on={pack.channels.dev === selected.id}
-                  color="bg-mm-dev"
-                  onToggle={(on) => setChannel(selected, 'dev', on)}
-                  title="Only players on the Manage Access list get this version."
-                />
-                {selected.minecraft && (
-                  <span className="ml-[6px]">
-                    {selected.minecraft} · {selected.loader?.type} {selected.loader?.version ?? ''} · {selected.fileCount} files · {formatBytes(selected.sizeBytes)}
-                  </span>
-                )}
-                {selected.cleanInstall && <span className="font-semibold text-[#ff6b6b]">Clean install</span>}
-                {!selected.changelogVisible && <span className="font-semibold text-mm-dev">Changelog hidden</span>}
-              </div>
-
-              {selected.error && <p className="mx-[17px] mt-[14px] shrink-0 text-[17px] text-[#ff8a8a]">{selected.error}</p>}
-              {selected.status === 'needs_files' && (
-                <button
-                  type="button"
-                  className="mx-[17px] mt-[14px] shrink-0 rounded-[10px] border border-[#8a5a12] px-[14px] py-[8px] text-left text-[16px] text-[#ffcf80] hover:bg-[#8a5a12]/30"
-                  onClick={() => navigate(`/packs/${id}/versions/${selected.id}`)}
-                >
-                  {selected.missing.length} mod{selected.missing.length === 1 ? '' : 's'} must be uploaded by hand before this version can be published. Open it to add them →
-                </button>
-              )}
-
-              <div className="mt-[22px] min-h-0 flex-1 overflow-y-auto px-[17px] pb-[20px]">
-                {selected.changelogHtml.replace(/<[^>]*>/g, '').trim() || /<(img|iframe)/.test(selected.changelogHtml) ? (
-                  // Sanitised by the server when saved.
-                  <div className="changelog-sm [text-shadow:0_0_75px_black]" dangerouslySetInnerHTML={{ __html: selected.changelogHtml }} />
-                ) : (
-                  <p className="pt-[200px] text-center text-[20px] text-[#6b6b6b]">No changelog for this version.</p>
-                )}
-              </div>
-            </>
-          )}
-        </div>
-      </Frame>
+          {/* Version list */}
+          <div className="absolute left-[815px] top-[29px] flex h-[748px] w-[591px] flex-col gap-[16px] overflow-y-auto pb-[4px] [scrollbar-width:none]">
+            {sorted.map((release) => (
+              <ChangelogListItem
+                key={release.id}
+                name={release.name}
+                displayDate={release.displayDate}
+                look={release}
+                image={mediaUrl(release.image)}
+                selected={selected?.id === release.id}
+                dimmed={!release.changelogVisible}
+                status={importLabel(release)}
+                onClick={() => select(release)}
+              />
+            ))}
+          </div>
+        </>
+      )}
     </Shell>
   );
 }
 
-function ChannelToggle({
+/** The selected version as a big card: header with eye / Current / Edit Version, then its changelog. */
+function VersionDetail({
+  release,
+  pack,
+  onToggleVisible,
+  onChannel,
+  onEdit,
+}: {
+  release: AdminRelease;
+  pack: AdminPack;
+  onToggleVisible: () => void;
+  onChannel: (channel: ChannelName, on: boolean) => void;
+  onEdit: () => void;
+}) {
+  const major = release.releaseType === 'major';
+  const isCurrent = pack.channels.stable === release.id;
+  const isDev = pack.channels.dev === release.id;
+  const status = importLabel(release);
+  const hasChangelog = release.changelogHtml.replace(/<[^>]*>/g, '').trim() || /<(img|iframe)/.test(release.changelogHtml);
+
+  return (
+    <div
+      className={`absolute left-[28px] top-[29px] flex h-[748px] w-[729px] flex-col overflow-hidden rounded-[25px] border-[4px] ${
+        major ? '' : 'border-[#989898] bg-[#515154]'
+      }`}
+      style={major ? majorStyle(release) : undefined}
+    >
+      <div className="flex shrink-0 items-start justify-between px-[17px] pt-[14px]">
+        <div className="min-w-0">
+          <p className="truncate text-[18px] font-bold leading-[1.15]">{release.name}</p>
+          <p className="truncate text-[18px] leading-[1.15]">{release.displayDate}</p>
+        </div>
+        <div className="flex shrink-0 items-center gap-[10px]">
+          <button
+            type="button"
+            onClick={onToggleVisible}
+            title={release.changelogVisible ? 'Changelog shown in the launcher. Click to hide it.' : 'Changelog hidden from the launcher. Click to show it.'}
+            aria-label={release.changelogVisible ? 'Hide changelog' : 'Show changelog'}
+            className={`flex size-[37px] items-center justify-center rounded-[8px] border-2 border-white bg-black/30 ${release.changelogVisible ? '' : 'opacity-40'}`}
+          >
+            {release.changelogVisible ? <Eye size={22} strokeWidth={2.5} /> : <EyeOff size={22} strokeWidth={2.5} />}
+          </button>
+          <ChannelButton
+            label="Dev Build"
+            activeLabel="Dev Build"
+            on={isDev}
+            activeClass="bg-mm-dev border-mm-dev"
+            title="Only players on the Manage Access list get this version."
+            onToggle={(on) => onChannel('dev', on)}
+          />
+          <ChannelButton
+            label="Make Current"
+            activeLabel="Current"
+            on={isCurrent}
+            activeClass="bg-[#00bb29] border-[#00bb29]"
+            title="Every player who can see this pack gets this version."
+            onToggle={(on) => onChannel('stable', on)}
+          />
+          <button
+            type="button"
+            onClick={onEdit}
+            className="flex h-[37px] w-[143px] items-center justify-center rounded-[8px] bg-[#83654a] text-[20px] font-medium leading-none hover:brightness-110"
+          >
+            Edit Version
+          </button>
+        </div>
+      </div>
+
+      <div className="min-h-0 flex-1 overflow-y-auto px-[17px] pb-[24px]">
+        <div className="pt-[22px] text-center">
+          <p className="text-[40px] font-black uppercase leading-[1.1]">{releaseTitle(release)}</p>
+          {major && release.description && <p className="mt-[8px] text-[22px] font-medium leading-[1.2]">{release.description}</p>}
+        </div>
+
+        {status && (
+          <div className="mt-[20px] rounded-[12px] bg-black/30 px-[16px] py-[12px] text-[17px] leading-[1.3]">
+            <p className={`font-semibold ${status.className}`}>{status.text}</p>
+            {release.status === 'importing' && <p className="text-mm-muted">{release.importMessage}</p>}
+            {release.error && <p className="text-[#ff8a8a]">{release.error}</p>}
+            {release.status === 'needs_files' && (
+              <button type="button" onClick={onEdit} className="mt-[4px] text-left text-[#ffcf80] underline">
+                {release.missing.length} mod{release.missing.length === 1 ? '' : 's'} must be uploaded by hand before this version can be published. Open it to add them →
+              </button>
+            )}
+          </div>
+        )}
+
+        {release.status === 'ready' && release.minecraft && (
+          <p className="mt-[14px] text-center text-[15px] text-white/60">
+            {release.minecraft} · {release.loader?.type} {release.loader?.version ?? ''} · {release.fileCount} files · {formatBytes(release.sizeBytes)}
+            {release.cleanInstall && <span className="font-semibold text-[#ff6b6b]"> · Clean install</span>}
+          </p>
+        )}
+
+        {hasChangelog ? (
+          // Sanitised by the server when saved.
+          <div className="changelog changelog-panel mt-[10px] text-left" dangerouslySetInnerHTML={{ __html: release.changelogHtml }} />
+        ) : (
+          <p className="pt-[160px] text-center text-[20px] text-white/40">No changelog for this version.</p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function ChannelButton({
   label,
+  activeLabel,
   on,
-  color,
-  onToggle,
+  activeClass,
   title,
+  onToggle,
 }: {
   label: string;
+  activeLabel: string;
   on: boolean;
-  color: string;
-  onToggle: (on: boolean) => void;
+  activeClass: string;
   title: string;
+  onToggle: (on: boolean) => void;
 }) {
   return (
     <button
       type="button"
       title={`${title} ${on ? 'Click to take it off.' : 'Click to publish.'}`}
       onClick={() => onToggle(!on)}
-      className={`flex h-[24px] items-center gap-[6px] rounded-[5px] px-[10px] text-[15px] font-semibold leading-none ${
-        on ? `${color} text-white` : 'bg-mm-off text-[#9a9a9a] hover:text-white'
+      className={`flex h-[37px] min-w-[120px] items-center justify-center whitespace-nowrap rounded-[8px] border-2 px-[12px] text-[20px] font-medium leading-none transition ${
+        on ? `${activeClass} text-white` : 'border-white bg-black/20 text-white hover:bg-white/10'
       }`}
     >
-      {on ? '✓' : '+'} {label}
+      {on ? activeLabel : label}
     </button>
   );
 }

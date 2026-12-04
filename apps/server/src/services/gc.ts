@@ -6,7 +6,7 @@ import type { SettingsService } from './settings';
 
 /** Images uploaded but never saved onto a pack get this long before they're cleaned up. */
 const UNSAVED_MEDIA_GRACE_MS = 6 * 60 * 60 * 1000;
-const SINGLE_USE_IMAGE_KINDS = ['thumbnail', 'banner', 'background', 'logo'] as const;
+const SINGLE_USE_IMAGE_KINDS = ['thumbnail', 'banner', 'background', 'logo', 'release'] as const;
 
 /** Deletes pack and launcher images nothing points to, then any blob that no media row or release uses. */
 export async function collectGarbage(db: Db, store: BlobStore, settings: SettingsService): Promise<number> {
@@ -14,6 +14,7 @@ export async function collectGarbage(db: Db, store: BlobStore, settings: Setting
   for (const pack of db.select().from(packs).all()) {
     for (const sha of [pack.thumbnail, pack.banner, pack.background]) if (sha) usedImages.add(sha);
   }
+  for (const release of db.select({ image: releases.image }).from(releases).all()) if (release.image) usedImages.add(release.image);
   for (const sha of [settings.get('launcherLogo'), settings.get('launcherBackground')]) if (sha) usedImages.add(sha);
   const cutoff = new Date(Date.now() - UNSAVED_MEDIA_GRACE_MS).toISOString();
   db.delete(media)

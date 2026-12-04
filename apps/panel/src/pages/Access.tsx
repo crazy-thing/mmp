@@ -103,7 +103,7 @@ export default function Access() {
             <div className="min-w-0">
               <p className="truncate text-[20px] font-bold leading-[1.2]">{member.username}</p>
               <span className="mt-[6px] inline-flex h-[20px] items-center rounded-[5px] bg-mm-dev px-[10px] text-[15px] font-semibold leading-none">
-                Dev Access
+                Developer Access Granted
               </span>
             </div>
           </button>

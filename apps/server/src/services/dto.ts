@@ -1,4 +1,4 @@
-import type { AdminPack, AdminRelease, ChannelName, PublicReleaseSummary } from '@mmp/schema';
+import type { AdminPack, AdminRelease, ChannelName, PublicChangelog, PublicReleaseSummary } from '@mmp/schema';
 import { CHANNELS } from '@mmp/schema';
 import type { channels, packs, releases } from '../db/schema';
 
@@ -39,6 +39,8 @@ export function toAdminRelease(release: ReleaseRow, channelRows: ChannelRow[]): 
     changelogHtml: release.changelogHtml,
     changelogVisible: release.changelogVisible,
     cleanInstall: release.cleanInstall,
+    ...releasePresentation(release),
+    image: release.image,
     status: release.status,
     importProgress: release.importProgress,
     importMessage: release.importMessage,
@@ -62,8 +64,32 @@ export function toPublicReleaseSummary(release: ReleaseRow): PublicReleaseSummar
     name: release.name,
     displayDate: release.displayDate,
     changelogHtml: release.changelogVisible ? release.changelogHtml : null,
+    ...releasePresentation(release),
+    imageUrl: mediaUrl(release.image),
     minecraft: release.manifest.minecraft,
     loader: release.manifest.loader,
     sizeBytes: release.sizeBytes,
+  };
+}
+
+/** How a release's changelog card looks: type, headline and (for major releases) colours. */
+export function releasePresentation(release: ReleaseRow) {
+  return {
+    releaseType: release.releaseType,
+    title: release.title,
+    description: release.description,
+    primaryColor: release.primaryColor,
+    secondaryColor: release.secondaryColor,
+  };
+}
+
+export function toPublicChangelog(release: ReleaseRow): PublicChangelog {
+  return {
+    id: release.id,
+    name: release.name,
+    displayDate: release.displayDate,
+    changelogHtml: release.changelogHtml,
+    ...releasePresentation(release),
+    imageUrl: mediaUrl(release.image),
   };
 }

@@ -1,8 +1,8 @@
 {
   "name": "@mmp/schema",
   "version": "1.0.0",
-  "private": true,
   "description": "The API and pack manifest types shared by MMP and MML. MML keeps a synced copy; see packages/schema/README.md.",
+  "private": true,
   "type": "module",
   "exports": {
     ".": "./src/index.ts"

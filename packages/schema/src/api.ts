@@ -18,8 +18,15 @@ export type ChannelName = (typeof CHANNELS)[number];
 export const RELEASE_STATUSES = ['importing', 'needs_files', 'ready', 'failed'] as const;
 export type ReleaseStatus = (typeof RELEASE_STATUSES)[number];
 
-export const MEDIA_KINDS = ['thumbnail', 'banner', 'background', 'screenshot', 'logo'] as const;
+export const MEDIA_KINDS = ['thumbnail', 'banner', 'background', 'screenshot', 'logo', 'release'] as const;
 export type MediaKind = (typeof MEDIA_KINDS)[number];
+
+/** major: a highlighted changelog card with its own title, description, colours and image. minor: a one-line entry. */
+export const RELEASE_TYPES = ['major', 'minor'] as const;
+export type ReleaseType = (typeof RELEASE_TYPES)[number];
+
+/** Title a minor release gets until the creator writes one. */
+export const DEFAULT_MINOR_TITLE = '🔧 Tweaks/Fixes/Updates';
 
 export const ADMIN_ROLES = ['owner', 'admin'] as const;
 export type AdminRole = (typeof ADMIN_ROLES)[number];
@@ -48,6 +55,13 @@ export interface PublicReleaseSummary {
   displayDate: string;
   /** Sanitised HTML. Null when the creator hid this changelog. */
   changelogHtml: string | null;
+  releaseType: ReleaseType;
+  title: string;
+  description: string;
+  /** Hex colours for a major release's card. */
+  primaryColor: string | null;
+  secondaryColor: string | null;
+  imageUrl: string | null;
   minecraft: string;
   loader: Loader;
   sizeBytes: number;
@@ -64,7 +78,21 @@ export interface PublicPack {
   /** Channels this player may install, with the release each one points at. */
   channels: Partial<Record<ChannelName, PublicReleaseSummary>>;
   /** Changelog history: ready releases with a visible changelog, newest first. */
-  changelogs: { id: string; name: string; displayDate: string; changelogHtml: string }[];
+  changelogs: PublicChangelog[];
+}
+
+export interface PublicChangelog {
+  id: string;
+  name: string;
+  displayDate: string;
+  changelogHtml: string;
+  releaseType: ReleaseType;
+  title: string;
+  description: string;
+  /** Hex colours for a major release's card. */
+  primaryColor: string | null;
+  secondaryColor: string | null;
+  imageUrl: string | null;
 }
 
 export interface PublicScreenshot {
@@ -162,6 +190,14 @@ export interface AdminRelease {
   displayDate: string;
   changelogHtml: string;
   changelogVisible: boolean;
+  releaseType: ReleaseType;
+  title: string;
+  description: string;
+  /** Hex colours for a major release's card. */
+  primaryColor: string | null;
+  secondaryColor: string | null;
+  /** sha256 of the major release's card image. */
+  image: string | null;
   /** Launchers wipe the instance folder before installing this release over a different one. */
   cleanInstall: boolean;
   status: ReleaseStatus;
@@ -179,6 +215,9 @@ export interface AdminRelease {
   createdAt: string;
 }
 
+const hexColor = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Use a #rrggbb colour');
+const sha256 = z.string().regex(/^[0-9a-f]{64}$/);
+
 export const releaseCreateBodySchema = z.object({
   uploadId: z.string().min(1),
   name: z.string().trim().min(1).max(64),
@@ -186,6 +225,12 @@ export const releaseCreateBodySchema = z.object({
   changelogHtml: z.string().max(500_000).default(''),
   changelogVisible: z.boolean().default(true),
   cleanInstall: z.boolean().default(false),
+  releaseType: z.enum(RELEASE_TYPES).default('minor'),
+  title: z.string().trim().max(120).default(DEFAULT_MINOR_TITLE),
+  description: z.string().trim().max(500).default(''),
+  primaryColor: hexColor.nullable().default(null),
+  secondaryColor: hexColor.nullable().default(null),
+  image: sha256.nullable().default(null),
 });
 export type ReleaseCreateBody = z.infer<typeof releaseCreateBodySchema>;
 
@@ -195,6 +240,12 @@ export const releaseUpdateBodySchema = z.object({
   changelogHtml: z.string().max(500_000).optional(),
   changelogVisible: z.boolean().optional(),
   cleanInstall: z.boolean().optional(),
+  releaseType: z.enum(RELEASE_TYPES).optional(),
+  title: z.string().trim().max(120).optional(),
+  description: z.string().trim().max(500).optional(),
+  primaryColor: hexColor.nullable().optional(),
+  secondaryColor: hexColor.nullable().optional(),
+  image: sha256.nullable().optional(),
 });
 export type ReleaseUpdateBody = z.infer<typeof releaseUpdateBodySchema>;
 

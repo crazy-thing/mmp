@@ -20,7 +20,7 @@ import { PLAYER_TOKEN_TTL_SECONDS, signPlayerToken } from '../lib/player-token';
 import { parse } from '../lib/validate';
 import { canSeePack, canUseChannel } from '../services/access';
 import { getPlayer, playerGroups, type PlayerIdentity } from '../services/auth';
-import { mediaUrl, toPublicReleaseSummary } from '../services/dto';
+import { mediaUrl, toPublicChangelog, toPublicReleaseSummary } from '../services/dto';
 
 const CHALLENGE_TTL_MS = 2 * 60 * 1000;
 const MAX_PENDING_CHALLENGES = 10_000;
@@ -104,7 +104,7 @@ export async function publicRoutes(app: FastifyInstance, ctx: AppContext) {
       channels: available,
       changelogs: packReleases
         .filter((r) => r.status === 'ready' && r.changelogVisible)
-        .map((r) => ({ id: r.id, name: r.name, displayDate: r.displayDate, changelogHtml: r.changelogHtml })),
+        .map(toPublicChangelog),
     };
   };
 

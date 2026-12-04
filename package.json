@@ -27,5 +27,8 @@
   },
   "engines": {
     "node": ">=22.12"
+  },
+  "overrides": {
+    "undici": "7.30.1"
   }
 }

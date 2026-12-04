@@ -8,6 +8,9 @@ const fit = () => Math.min(window.innerWidth / WIDTH, window.innerHeight / HEIGH
 /**
  * The Figma frames are 1920×1080. Like the launcher, the panel draws on that canvas and scales it
  * to the window, so every measurement matches the design.
+ *
+ * Scaling uses CSS zoom rather than a transform: layout then happens at the real pixel size, so the
+ * text caret (1px wide) is still drawn when the canvas is shrunk below 100%.
  */
 export default function Stage({ children }: { children: ReactNode }) {
   const [scale, setScale] = useState(fit);
@@ -18,15 +21,10 @@ export default function Stage({ children }: { children: ReactNode }) {
     return () => window.removeEventListener('resize', onResize);
   }, []);
 
-  const left = Math.max(0, (window.innerWidth - WIDTH * scale) / 2);
-  const top = Math.max(0, (window.innerHeight - HEIGHT * scale) / 2);
-
   return (
-    <div className="relative h-screen w-screen overflow-hidden bg-mm-bg">
-      <div
-        className="absolute bg-mm-bg text-white"
-        style={{ width: WIDTH, height: HEIGHT, transform: `scale(${scale})`, transformOrigin: 'top left', left, top }}
-      >
+    <div className="flex h-screen w-screen items-center justify-center overflow-hidden bg-mm-bg">
+      {/* contain: layout keeps fixed-position dialogs inside the canvas. */}
+      <div className="relative shrink-0 bg-mm-bg text-white" style={{ width: WIDTH, height: HEIGHT, zoom: scale, contain: 'layout' }}>
         {children}
       </div>
     </div>

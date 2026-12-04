@@ -1,4 +1,4 @@
-import type { AdminRelease, Media } from '@mmp/schema';
+import type { AdminRelease } from '@mmp/schema';
 import { useCallback, useEffect, useState } from 'react';
 import { Navigate, useParams } from 'react-router';
 import { api } from '../api';
@@ -15,23 +15,14 @@ export default function Dashboard() {
   const { packs, loaded } = usePacks();
   const pack = packs.find((p) => p.id === id) ?? null;
   const [releases, setReleases] = useState<AdminRelease[]>([]);
-  const [screenshots, setScreenshots] = useState<Media[]>([]);
 
   const load = useCallback(async () => {
     if (!id) return;
-    const [list, own, shared] = await Promise.all([
-      api.listReleases(id),
-      api.listScreenshots(id),
-      api.listScreenshots(),
-    ]).catch(() => [[], [], []] as [AdminRelease[], Media[], Media[]]);
-    setReleases(list);
-    // The launcher falls back to the server-wide screenshots when a pack has none.
-    setScreenshots(own.length > 0 ? own : shared);
+    setReleases(await api.listReleases(id).catch(() => [] as AdminRelease[]));
   }, [id]);
 
   useEffect(() => {
     setReleases([]);
-    setScreenshots([]);
     void load();
   }, [load]);
   useRefreshOnFocus(load);
@@ -43,7 +34,7 @@ export default function Dashboard() {
   return (
     <Shell sidebar={<PackSidebar activeId={id ?? null} />}>
       {pack ? (
-        <LauncherPreview key={pack.id} pack={pack} releases={releases} screenshots={screenshots} />
+        <LauncherPreview key={pack.id} pack={pack} releases={releases} />
       ) : (
         <Empty>{loaded ? 'Wow, such empty!' : ''}</Empty>
       )}

@@ -364,6 +364,61 @@ describe('publishing a pack', () => {
     expect((await server.app.inject({ url: manifestUrl })).json().cleanInstall).toBe(true);
   });
 
+  it('stores how a release is presented and keeps its image through cleanup', async () => {
+    const pack = await createPack();
+    const zip = join(server.dir, 'pack.mrpack');
+    await modrinthPack(zip, {});
+    const release = await publishRelease(pack, zip);
+    // Releases start as minor with the stock headline.
+    expect(release).toMatchObject({ releaseType: 'minor', title: '🔧 Tweaks/Fixes/Updates', description: '', image: null });
+
+    const image = (
+      await server.app.inject({
+        method: 'POST',
+        url: '/api/v1/admin/media?kind=release',
+        headers: { cookie, 'content-type': 'image/png' },
+        payload: PNG,
+      })
+    ).json().sha256;
+    const updated = await server.app.inject({
+      method: 'PATCH',
+      url: `/api/v1/admin/releases/${release.id}`,
+      headers: { cookie },
+      payload: {
+        releaseType: 'major',
+        title: '🎉 MAJOR UPDATE',
+        description: 'Brand new mobs!',
+        primaryColor: '#432634',
+        secondaryColor: '#864353',
+        image,
+      },
+    });
+    expect(updated.statusCode).toBe(200);
+
+    const badColour = await server.app.inject({
+      method: 'PATCH',
+      url: `/api/v1/admin/releases/${release.id}`,
+      headers: { cookie },
+      payload: { primaryColor: 'red' },
+    });
+    expect(badColour.statusCode).toBe(400);
+
+    server.ctx.db.update(media).set({ createdAt: '2000-01-01T00:00:00.000Z' }).run();
+    server.ctx.db.update(blobs).set({ createdAt: '2000-01-01T00:00:00.000Z' }).run();
+    await collectGarbage(server.ctx.db, server.ctx.blobs, server.ctx.settings);
+
+    const packs: PublicPack[] = (await server.app.inject({ url: '/api/v1/packs' })).json();
+    expect(packs[0]?.changelogs[0]).toMatchObject({
+      releaseType: 'major',
+      title: '🎉 MAJOR UPDATE',
+      description: 'Brand new mobs!',
+      primaryColor: '#432634',
+      secondaryColor: '#864353',
+      imageUrl: `/media/${image}`,
+    });
+    expect((await server.app.inject({ url: `/media/${image}` })).statusCode).toBe(200);
+  });
+
   it('marks a bad upload as failed with a readable error', async () => {
     const pack = await createPack();
     const zip = join(server.dir, 'junk.zip');

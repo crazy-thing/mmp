@@ -3,3 +3,4 @@
 data
 .git
 **/*.tsbuildinfo
+apps/server/data

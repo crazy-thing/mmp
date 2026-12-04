@@ -1,5 +1,5 @@
 import { index, integer, primaryKey, real, sqliteTable, text } from 'drizzle-orm/sqlite-core';
-import type { ChannelName, Manifest, MediaKind, MissingFile, PackStatus, ReleaseStatus } from '@mmp/schema';
+import type { ChannelName, Manifest, MediaKind, MissingFile, PackStatus, ReleaseStatus, ReleaseType } from '@mmp/schema';
 
 const timestamps = {
   createdAt: text('created_at').notNull(),
@@ -76,6 +76,13 @@ export const releases = sqliteTable(
     changelogHtml: text('changelog_html').notNull().default(''),
     changelogVisible: integer('changelog_visible', { mode: 'boolean' }).notNull().default(true),
     cleanInstall: integer('clean_install', { mode: 'boolean' }).notNull().default(false),
+    releaseType: text('release_type').$type<ReleaseType>().notNull().default('minor'),
+    title: text('title').notNull().default(''),
+    description: text('description').notNull().default(''),
+    primaryColor: text('primary_color'),
+    secondaryColor: text('secondary_color'),
+    /** sha256 of a major release's card image. */
+    image: text('image'),
     status: text('status').$type<ReleaseStatus>().notNull(),
     importProgress: real('import_progress').notNull().default(0),
     importMessage: text('import_message').notNull().default(''),

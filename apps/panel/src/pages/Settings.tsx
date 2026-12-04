@@ -27,7 +27,7 @@ function Section({ title, children, className = '' }: { title: string; children:
   );
 }
 
-/** Server settings, password and the server-wide screenshots. */
+/** Server settings, password and the website screenshots. */
 export default function Settings() {
   const { user } = useAuth();
   const [current, setCurrent] = useState<AdminSettings | null>(null);
@@ -183,7 +183,7 @@ export default function Settings() {
 
             <Section title="Website Screenshots" className="col-span-2">
               <p className="-mt-[10px] mb-[16px] text-[15px] text-mm-muted">
-                Shown on the website, and in the launcher for any modpack without its own screenshots.
+                Shown on your community website. The launcher shows each player's own screenshots instead.
               </p>
               <div className="flex flex-wrap gap-[12px]">
                 {visibleShots.map((shot) => (
