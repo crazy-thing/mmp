@@ -94,7 +94,7 @@ export function ChangelogListItem({
         </div>
         {/* Figma's image box starts 371px in and covers the card's right, top and bottom border. */}
         {image && (
-          <div className="absolute -bottom-[5px] -right-[5px] -top-[5px] left-[366px] overflow-hidden rounded-r-[25px] bg-[#0000001f]">
+          <div className="absolute bottom-0 right-0 top-0 left-[366px] overflow-hidden rounded-r-[20px] bg-[#0000001f]">
             <img src={image} alt="" className="size-full max-w-none object-cover" />
           </div>
         )}

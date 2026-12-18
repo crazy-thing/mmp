@@ -1,6 +1,6 @@
 {
   "name": "@mmp/server",
-  "version": "5.0.0-alpha.1",
+  "version": "5.0.0-alpha.2",
   "private": true,
   "type": "module",
   "scripts": {
@@ -8,7 +8,8 @@
     "build": "tsup",
     "start": "node dist/index.js",
     "typecheck": "tsc -p tsconfig.json",
-    "db:generate": "drizzle-kit generate"
+    "db:generate": "drizzle-kit generate",
+    "reset-password": "tsx src/reset-password.ts"
   },
   "dependencies": {
     "@fastify/cookie": "^11.0.0",

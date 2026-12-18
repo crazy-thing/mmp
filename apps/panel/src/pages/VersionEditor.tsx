@@ -403,7 +403,7 @@ function CustomizeDialog({
             tabIndex={0}
             onClick={pickImage}
             onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && pickImage()}
-            className="group absolute -top-[5px] -bottom-[5px] left-[371px] right-[-5px] cursor-pointer overflow-hidden bg-[#0000001f] text-left"
+            className="group absolute bottom-0 left-[371px] right-0 top-0 cursor-pointer overflow-hidden rounded-r-[20px] bg-[#0000001f] text-left"
           >
             {shown && (
               <span className="absolute inset-0 border border-white">
