@@ -10,11 +10,11 @@ import { CardButton, Empty, TextInput } from '../components/ui';
 const VALID_NAME = /^[A-Za-z0-9_]{1,16}$/;
 
 /** Player face from their Minecraft skin, with the first letter as a fallback. */
-function Head({ member, size }: { member: { uuid: string; username: string }; size: number }) {
+function Head({ member, size, framed = true }: { member: { uuid: string; username: string }; size: number; framed?: boolean }) {
   const [failed, setFailed] = useState(false);
   return (
     <div
-      className="flex shrink-0 items-center justify-center overflow-hidden rounded-[10px] border-2 border-mm-chip bg-mm-raised font-bold"
+      className={`flex shrink-0 items-center justify-center overflow-hidden rounded-[10px] bg-mm-raised font-bold ${framed ? 'border-2 border-mm-chip' : ''}`}
       style={{ width: size, height: size, fontSize: size / 2.4 }}
     >
       {failed ? (
@@ -32,7 +32,7 @@ function Head({ member, size }: { member: { uuid: string; username: string }; si
 }
 
 /**
- * Manage Access: players who get Development packs and Dev Build versions.
+ * Manage Access: players who can see packs marked Development.
  * Sidebar lists the players; the main panel shows the selected one.
  */
 export default function Access() {
@@ -95,17 +95,17 @@ export default function Access() {
             key={member.uuid}
             type="button"
             onClick={() => navigate(`/access/${member.uuid}`)}
-            className={`flex h-[94px] w-[368px] shrink-0 items-center gap-[16px] rounded-[25px] px-[23px] text-left transition-colors ${
+            className={`relative h-[106px] w-[368px] shrink-0 rounded-[25px] text-left transition-colors ${
               active ? 'bg-mm-frame' : 'bg-mm-surface hover:bg-[#202027]'
             } ${adding ? 'pointer-events-none opacity-40' : ''}`}
           >
-            <Head member={member} size={54} />
-            <div className="min-w-0">
-              <p className="truncate text-[20px] font-bold leading-[1.2]">{member.username}</p>
-              <span className="mt-[6px] inline-flex h-[20px] items-center rounded-[5px] bg-mm-dev px-[10px] text-[15px] font-semibold leading-none">
-                Developer Access Granted
-              </span>
-            </div>
+            <span className="absolute left-[23px] top-[18px]">
+              <Head member={member} size={70} framed={false} />
+            </span>
+            <p className="absolute left-[109px] right-[16px] top-[24px] truncate text-[20px] font-bold leading-[1.2]">{member.username}</p>
+            <span className="absolute left-[109px] top-[56px] flex h-[20px] w-[197px] items-center justify-center rounded-[5px] bg-mm-dev text-[15px] font-semibold leading-none">
+              Developer Access Granted
+            </span>
           </button>
         );
       })}
@@ -160,7 +160,7 @@ export default function Access() {
             <p className="mt-[6px] text-[16px] text-mm-muted">Added {new Date(selected.addedAt).toLocaleDateString()}</p>
           </div>
           <p className="max-w-[560px] text-center text-[18px] leading-[1.35] text-[#bbb]">
-            {selected.username} sees modpacks marked Development and gets versions published as Dev Build once they sign in to the launcher with this
+            {selected.username} sees modpacks marked Development once they sign in to the launcher with this
             Minecraft account.
           </p>
           <button
@@ -180,7 +180,7 @@ export default function Access() {
               Wow, such empty!
               <br />
               <span className="mt-[10px] inline-block text-[17px]">
-                Use + to give a player access to Development packs and Dev Build versions.
+                Use + to give a player access to Development packs.
               </span>
             </>
           ) : (

@@ -94,7 +94,7 @@ interface TextEditProps {
 /** Toolbar box on top, editor box below (Figma: Add Version, right column). */
 const TextEdit = ({ handleFormChange, existingHtml, className = '' }: TextEditProps) => {
   return (
-    <div className={`flex flex-col gap-[14px] ${className}`}>
+    <div className={`flex flex-col gap-[12px] ${className}`}>
       <EditorProvider
         extensions={extensions}
         content={existingHtml}

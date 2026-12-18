@@ -11,8 +11,11 @@ export function canSeePack(status: PackStatus, player: PlayerIdentity | null): b
   return false;
 }
 
-/** The stable channel follows the pack's visibility. Every other channel is Developers-only. */
+/**
+ * Only the stable channel (the pack's Current version) is served, and it follows the pack's visibility.
+ * Developer access comes from the pack being marked Development, not from a per-version Dev Build,
+ * so the old dev channel is never served even if an older panel left a release on it.
+ */
 export function canUseChannel(status: PackStatus, channel: ChannelName, player: PlayerIdentity | null): boolean {
-  if (!canSeePack(status, player)) return false;
-  return channel === 'stable' || isDeveloper(player);
+  return channel === 'stable' && canSeePack(status, player);
 }

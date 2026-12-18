@@ -4,7 +4,7 @@ import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from 'react
 /** Framed box used for every section in the main area (Figma "box"). */
 export function Frame({ className = '', children }: { className?: string; children?: ReactNode }) {
   const position = /(^|\s)absolute(\s|$)/.test(className) ? '' : 'relative';
-  return <div className={`${position} overflow-hidden border-2 border-mm-frame bg-mm-bg ${className}`}>{children}</div>;
+  return <div className={`${position} mm-frame overflow-hidden bg-mm-bg ${className}`}>{children}</div>;
 }
 
 /** Text field: 37px tall, 1px #464646 border, as in the Figma forms. */
@@ -104,7 +104,7 @@ export function CardButton({
 /** "Wow, such empty!" */
 export function Empty({ children = 'Wow, such empty!' }: { children?: ReactNode }) {
   return (
-    <div className="flex size-full items-center justify-center px-[40px] text-center text-[20px] leading-[1.3] text-[#6b6b6b]">
+    <div className="flex size-full items-center justify-center px-[40px] text-center text-[20px] font-normal leading-[1.2] text-[#5f5f5f]">
       <div>{children}</div>
     </div>
   );

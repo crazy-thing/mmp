@@ -1,7 +1,6 @@
-import type { AdminPack, AdminRelease, ChannelName } from '@mmp/schema';
-import { useCallback, useEffect, useState } from 'react';
+import { sortByVersionDesc, type AdminPack, type AdminRelease, type ChannelName } from '@mmp/schema';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router';
-import { Eye, EyeOff } from 'lucide-react';
 import { api, errorMessage, mediaUrl } from '../api';
 import PackSidebar from '../components/PackSidebar';
 import Shell from '../components/Shell';
@@ -10,23 +9,6 @@ import { ChangelogListItem, importLabel, majorStyle, releaseTitle } from '../com
 import { usePolling, useRefreshOnFocus } from '../hooks';
 import { usePacks } from '../packs';
 
-const parseVersion = (name: string) => {
-  const match = name.match(/(\d+)\.(\d+)(?:\.(\d+))?/);
-  return match ? [Number(match[1]), Number(match[2]), Number(match[3] ?? 0)] : [0, 0, 0];
-};
-
-/** Newest version number first; the release on Current always on top. */
-function sortReleases(releases: AdminRelease[], pack: AdminPack | null): AdminRelease[] {
-  const sorted = [...releases].sort((a, b) => {
-    const va = parseVersion(a.name);
-    const vb = parseVersion(b.name);
-    for (let i = 0; i < 3; i++) if (va[i] !== vb[i]) return vb[i]! - va[i]!;
-    return b.createdAt.localeCompare(a.createdAt);
-  });
-  const current = sorted.findIndex((r) => r.id === pack?.channels.stable);
-  if (current > 0) sorted.unshift(...sorted.splice(current, 1));
-  return sorted;
-}
 
 function formatBytes(bytes: number): string {
   if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
@@ -62,7 +44,7 @@ export default function Versions() {
   useRefreshOnFocus(load);
   usePolling(releases.some((r) => r.status === 'importing'), 1500, load);
 
-  const sorted = sortReleases(releases, pack);
+  const sorted = sortByVersionDesc(releases);
   const selected = sorted.find((r) => r.id === selectedId) ?? sorted[0] ?? null;
 
   if (loaded && !pack) return <Navigate to="/" replace />;
@@ -139,6 +121,7 @@ export default function Versions() {
                 selected={selected?.id === release.id}
                 dimmed={!release.changelogVisible}
                 status={importLabel(release)}
+                current={pack?.channels.stable === release.id}
                 onClick={() => select(release)}
               />
             ))}
@@ -165,66 +148,29 @@ function VersionDetail({
 }) {
   const major = release.releaseType === 'major';
   const isCurrent = pack.channels.stable === release.id;
-  const isDev = pack.channels.dev === release.id;
   const status = importLabel(release);
   const hasChangelog = release.changelogHtml.replace(/<[^>]*>/g, '').trim() || /<(img|iframe)/.test(release.changelogHtml);
 
+  // Figma ("API Dashboard - Versions - Minor/Major") measures from the outer edge of a 5px
+  // border, so every position below is Figma's minus 5.
   return (
     <div
-      className={`absolute left-[28px] top-[29px] flex h-[748px] w-[729px] flex-col overflow-hidden rounded-[25px] border-[4px] ${
-        major ? '' : 'border-[#989898] bg-[#515154]'
+      className={`absolute left-[28px] top-[29px] h-[748px] w-[729px] overflow-hidden border-[5px] backdrop-blur-[50px] ${
+        major ? 'rounded-[25px]' : 'rounded-[20px] border-[#989898] bg-[#ffffff40]'
       }`}
       style={major ? majorStyle(release) : undefined}
     >
-      <div className="flex shrink-0 items-start justify-between px-[17px] pt-[14px]">
-        <div className="min-w-0">
-          <p className="truncate text-[18px] font-bold leading-[1.15]">{release.name}</p>
-          <p className="truncate text-[18px] leading-[1.15]">{release.displayDate}</p>
-        </div>
-        <div className="flex shrink-0 items-center gap-[10px]">
-          <button
-            type="button"
-            onClick={onToggleVisible}
-            title={release.changelogVisible ? 'Changelog shown in the launcher. Click to hide it.' : 'Changelog hidden from the launcher. Click to show it.'}
-            aria-label={release.changelogVisible ? 'Hide changelog' : 'Show changelog'}
-            className={`flex size-[37px] items-center justify-center rounded-[8px] border-2 border-white bg-black/30 ${release.changelogVisible ? '' : 'opacity-40'}`}
-          >
-            {release.changelogVisible ? <Eye size={22} strokeWidth={2.5} /> : <EyeOff size={22} strokeWidth={2.5} />}
-          </button>
-          <ChannelButton
-            label="Dev Build"
-            activeLabel="Dev Build"
-            on={isDev}
-            activeClass="bg-mm-dev border-mm-dev"
-            title="Only players on the Manage Access list get this version."
-            onToggle={(on) => onChannel('dev', on)}
-          />
-          <ChannelButton
-            label="Make Current"
-            activeLabel="Current"
-            on={isCurrent}
-            activeClass="bg-[#00bb29] border-[#00bb29]"
-            title="Every player who can see this pack gets this version."
-            onToggle={(on) => onChannel('stable', on)}
-          />
-          <button
-            type="button"
-            onClick={onEdit}
-            className="flex h-[37px] w-[143px] items-center justify-center rounded-[8px] bg-[#83654a] text-[20px] font-medium leading-none hover:brightness-110"
-          >
-            Edit Version
-          </button>
-        </div>
-      </div>
+      <div className="absolute inset-0 overflow-y-auto pb-[32px] pl-[14px] pr-[15px] pt-[9px]">
+        <p className="truncate pl-[2px] pr-[380px] text-[18px] font-black leading-[1.2]">{release.name}</p>
+        <p className="truncate pl-[2px] pr-[380px] text-[18px] font-medium leading-[1.2]">{release.displayDate}</p>
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-[17px] pb-[24px]">
-        <div className="pt-[22px] text-center">
-          <p className="text-[40px] font-black uppercase leading-[1.1]">{releaseTitle(release)}</p>
-          {major && release.description && <p className="mt-[8px] text-[22px] font-medium leading-[1.2]">{release.description}</p>}
+        <div className="mt-[53px] text-center">
+          <p className="text-[45px] font-black uppercase leading-none">{releaseTitle(release)}</p>
+          {major && release.description && <p className="mt-[10px] text-[22px] font-medium leading-none">{release.description}</p>}
         </div>
 
         {status && (
-          <div className="mt-[20px] rounded-[12px] bg-black/30 px-[16px] py-[12px] text-[17px] leading-[1.3]">
+          <div className="mt-[24px] rounded-[12px] bg-black/30 px-[16px] py-[12px] text-[17px] leading-[1.3]">
             <p className={`font-semibold ${status.className}`}>{status.text}</p>
             {release.status === 'importing' && <p className="text-mm-muted">{release.importMessage}</p>}
             {release.error && <p className="text-[#ff8a8a]">{release.error}</p>}
@@ -236,24 +182,61 @@ function VersionDetail({
           </div>
         )}
 
-        {release.status === 'ready' && release.minecraft && (
-          <p className="mt-[14px] text-center text-[15px] text-white/60">
-            {release.minecraft} · {release.loader?.type} {release.loader?.version ?? ''} · {release.fileCount} files · {formatBytes(release.sizeBytes)}
-            {release.cleanInstall && <span className="font-semibold text-[#ff6b6b]"> · Clean install</span>}
-          </p>
-        )}
-
         {hasChangelog ? (
           // Sanitised by the server when saved.
-          <div className="changelog changelog-panel mt-[10px] text-left" dangerouslySetInnerHTML={{ __html: release.changelogHtml }} />
+          <div className="changelog changelog-panel mt-[24px] text-left" dangerouslySetInnerHTML={{ __html: release.changelogHtml }} />
         ) : (
           <p className="pt-[160px] text-center text-[20px] text-white/40">No changelog for this version.</p>
         )}
+
+      </div>
+
+      {/* Not in Figma: what the version contains, behind an info button pinned to the bottom right. */}
+      {release.status === 'ready' && release.minecraft && (
+        <InfoTip>
+          <p className="whitespace-nowrap">Minecraft {release.minecraft}</p>
+          <p className="whitespace-nowrap capitalize">
+            {release.loader?.type} {release.loader?.version ?? ''}
+          </p>
+          <p className="whitespace-nowrap">
+            {release.fileCount} files · {formatBytes(release.sizeBytes)}
+          </p>
+          {release.cleanInstall && <p className="whitespace-nowrap font-semibold text-[#ff6b6b]">Clean install</p>}
+        </InfoTip>
+      )}
+
+      {/* Buttons stay put while the changelog scrolls. Figma: 38px tall, 13px apart, 22px from the right edge. */}
+      <div className="absolute right-[17px] top-[7px] flex items-center gap-[13px]">
+        <button
+          type="button"
+          onClick={onToggleVisible}
+          title={release.changelogVisible ? 'Changelog shown in the launcher. Click to hide it.' : 'Changelog hidden from the launcher. Click to show it.'}
+          aria-label={release.changelogVisible ? 'Hide changelog' : 'Show changelog'}
+          className={`size-[38px] transition hover:brightness-125 ${release.changelogVisible ? '' : 'opacity-40'}`}
+        >
+          <img src="/ui/head-eye-38.svg" alt="" width={38} height={38} className="max-w-none" />
+        </button>
+        <ChannelButton
+          label="Make Current"
+          activeLabel="Current"
+          on={isCurrent}
+          activeClass="bg-[#00c12a]"
+          title="Every player who can see this pack gets this version."
+          onToggle={(on) => onChannel('stable', on)}
+        />
+        <button
+          type="button"
+          onClick={onEdit}
+          className="flex h-[38px] w-[143px] items-center justify-center rounded-[10px] bg-[#8a6a4d] text-[20px] font-medium leading-none shadow-[0_0_75px_0_#0000004d] backdrop-blur-[50px] hover:brightness-110"
+        >
+          Edit Version
+        </button>
       </div>
     </div>
   );
 }
 
+/** Figma: off is #282a2e with a 2px white outline, on is filled (Current #00c12a). */
 function ChannelButton({
   label,
   activeLabel,
@@ -274,11 +257,57 @@ function ChannelButton({
       type="button"
       title={`${title} ${on ? 'Click to take it off.' : 'Click to publish.'}`}
       onClick={() => onToggle(!on)}
-      className={`flex h-[37px] min-w-[120px] items-center justify-center whitespace-nowrap rounded-[8px] border-2 px-[12px] text-[20px] font-medium leading-none transition ${
-        on ? `${activeClass} text-white` : 'border-white bg-black/20 text-white hover:bg-white/10'
+      className={`flex h-[38px] w-[143px] items-center justify-center whitespace-nowrap rounded-[10px] text-[20px] font-medium leading-none transition ${
+        on ? `${activeClass} text-white shadow-[0_0_75px_0_#0000004d]` : 'border-2 border-white bg-mm-chip text-white hover:brightness-125'
       }`}
     >
       {on ? activeLabel : label}
     </button>
+  );
+}
+
+/** Small "i" button; its tooltip opens on hover, and a click pins it open until you click elsewhere. */
+function InfoTip({ children }: { children: ReactNode }) {
+  const [hover, setHover] = useState(false);
+  const [pinned, setPinned] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!pinned) return;
+    const close = (e: MouseEvent) => {
+      if (!ref.current?.contains(e.target as Node)) setPinned(false);
+    };
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setPinned(false);
+    window.addEventListener('mousedown', close);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('mousedown', close);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [pinned]);
+
+  const open = hover || pinned;
+  return (
+    <div ref={ref} className="absolute bottom-[14px] right-[14px] z-10" onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}>
+      {open && (
+        <div
+          role="tooltip"
+          className="absolute bottom-[calc(100%+10px)] right-0 flex flex-col gap-[4px] rounded-[12px] border-2 border-white/15 bg-[#0e0e12e6] px-[14px] py-[10px] text-[16px] leading-[1.2] text-white/80 shadow-[0_0_30px_0_#0000004d] backdrop-blur-[50px]"
+        >
+          {children}
+        </div>
+      )}
+      <button
+        type="button"
+        aria-label="Version info"
+        aria-expanded={open}
+        onClick={() => setPinned((p) => !p)}
+        className={`flex size-[30px] items-center justify-center rounded-full border-2 font-serif text-[17px] font-bold italic leading-none transition ${
+          open ? 'border-white bg-white/20 text-white' : 'border-white/50 bg-black/20 text-white/70 hover:border-white hover:text-white'
+        }`}
+      >
+        i
+      </button>
+    </div>
   );
 }

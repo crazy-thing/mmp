@@ -11,8 +11,9 @@ import {
   type AdminRelease,
   type ChannelName,
   type PackBody,
+  sortByVersionDesc,
 } from '@mmp/schema';
-import { and, asc, desc, eq, inArray } from 'drizzle-orm';
+import { and, asc, eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
 import type { AppContext } from '../context';
 import { channels, media, packs, releases, uploads } from '../db/schema';
@@ -160,13 +161,8 @@ export async function adminPackRoutes(app: FastifyInstance, ctx: AppContext) {
   app.get<{ Params: { id: string } }>('/admin/packs/:id/releases', async (request): Promise<AdminRelease[]> => {
     const pack = getPack(request.params.id);
     const channelRows = db.select().from(channels).where(eq(channels.packId, pack.id)).all();
-    return db
-      .select()
-      .from(releases)
-      .where(eq(releases.packId, pack.id))
-      .orderBy(desc(releases.createdAt))
-      .all()
-      .map((r) => toAdminRelease(r, channelRows));
+    const rows = db.select().from(releases).where(eq(releases.packId, pack.id)).all();
+    return sortByVersionDesc(rows).map((r) => toAdminRelease(r, channelRows));
   });
 
   app.post<{ Params: { id: string } }>('/admin/packs/:id/releases', async (request) => {
@@ -224,13 +220,13 @@ export async function adminPackRoutes(app: FastifyInstance, ctx: AppContext) {
     return { ok: true };
   });
 
-  /** Replaces a release's files. Only allowed before it has been published to a channel. */
+  /** Replaces a release's files. Only allowed while it isn't the pack's Current version. */
   app.post<{ Params: { id: string } }>('/admin/releases/:id/reimport', async (request) => {
     const release = getRelease(request.params.id);
     const { uploadId } = parse(releaseReimportBodySchema, request.body);
     if (release.status === 'importing') throw conflict('An import is already running');
-    if (db.select().from(channels).where(eq(channels.releaseId, release.id)).get()) {
-      throw conflict('This release is live on a channel. Publish a new version instead of replacing its files.');
+    if (db.select().from(channels).where(and(eq(channels.releaseId, release.id), eq(channels.name, 'stable'))).get()) {
+      throw conflict('This release is the Current version. Publish a new version instead of replacing its files.');
     }
     const upload = getCompletedUpload(db, uploadId, request.admin!.id);
     db.update(releases)

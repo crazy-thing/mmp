@@ -10,6 +10,7 @@ import {
   type PlayerChallenge,
   type PlayerSession,
   type PublicPack,
+  sortByVersionDesc,
 } from '@mmp/schema';
 import { and, asc, desc, eq } from 'drizzle-orm';
 import { z } from 'zod';
@@ -102,9 +103,10 @@ export async function publicRoutes(app: FastifyInstance, ctx: AppContext) {
       bannerUrl: mediaUrl(pack.banner),
       backgroundUrl: mediaUrl(pack.background),
       channels: available,
-      changelogs: packReleases
-        .filter((r) => r.status === 'ready' && r.changelogVisible)
-        .map(toPublicChangelog),
+      // Ordered by version number, not upload date; which release is current doesn't move it.
+      changelogs: sortByVersionDesc(packReleases.filter((r) => r.status === 'ready' && r.changelogVisible)).map(
+        toPublicChangelog,
+      ),
     };
   };
 

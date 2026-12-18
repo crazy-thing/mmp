@@ -195,100 +195,105 @@ export default function VersionEditor() {
 
   const fileLabel = zip?.name ?? release?.sourceFilename ?? 'Click to Upload File';
   const major = form.releaseType === 'major';
+  const hasFile = !!(release || zip);
+  const shift = hasFile ? 58 : 0;
   const imageUrl = pendingImageUrl ?? mediaUrl(form.image);
 
   return (
     <Shell sidebar={sidebar}>
-      <div className="absolute left-[30px] top-[26px] flex h-[756px] w-[311px] flex-col gap-[14px] overflow-y-auto [scrollbar-width:none]">
-        <Frame className="flex min-h-[733px] w-[311px] shrink-0 flex-col rounded-[15px] px-[18px] pb-[16px] pt-[16px] backdrop-blur-[50px]">
+      {/* Left column: Figma's 311×729 box. Positions are Figma's (outer edge); with a file chosen,
+          the "Select again" note pushes everything below it down 58px, as in the Edit frames. */}
+      <div className="absolute left-[28px] top-[26px] flex h-[754px] w-[311px] flex-col gap-[14px] overflow-y-auto [scrollbar-width:none]">
+        <Frame className="h-[729px] w-[311px] shrink-0 rounded-[15px] backdrop-blur-[50px]">
           <button
             type="button"
             onClick={chooseZip}
             disabled={saving}
             title={zip?.name ?? release?.sourceFilename ?? 'CurseForge export (.zip) or Modrinth pack (.mrpack)'}
-            className={`flex h-[37px] w-[273px] shrink-0 items-center justify-center overflow-hidden rounded-[10px] px-[12px] text-[20px] font-semibold leading-none hover:brightness-110 ${
-              zip || release ? 'border-2 border-mm-accent bg-[#0f5b4e]' : 'bg-mm-accent'
+            className={`absolute left-[20px] top-[18px] flex h-[37px] w-[273px] items-center justify-center overflow-hidden rounded-[10px] px-[12px] text-[20px] font-semibold leading-none hover:brightness-110 ${
+              hasFile ? 'border-2 border-mm-accent bg-[#0e4c41]' : 'bg-mm-accent'
             }`}
           >
             <span className="truncate">{fileLabel}</span>
           </button>
           {saving && zip && (
-            <div className="mt-[8px] h-[6px] w-[273px] overflow-hidden rounded-full bg-mm-chip">
+            <div className="absolute left-[20px] top-[58px] h-[4px] w-[273px] overflow-hidden rounded-full bg-mm-chip">
               <div className="h-full bg-mm-accent transition-[width]" style={{ width: `${progress}%` }} />
             </div>
           )}
-          {release || zip ? (
-            <>
-              <p className="mt-[8px] text-[17px] leading-[1.1] text-[#ccc]">Select again to replace the file.</p>
-              {release && <p className="text-[12px] leading-[1.2] text-mm-muted">(This can only be done if the version is not marked as Current)</p>}
-            </>
-          ) : (
-            <p className="mt-[8px] text-[14px] leading-[1.25] text-mm-muted">CurseForge export (.zip) or Modrinth pack (.mrpack).</p>
+          {hasFile && (
+            <p className="absolute left-[20px] top-[63px] w-[274px] font-medium text-[#acacac]">
+              <span className="text-[18px] leading-[1.15]">Select again to replace the file.</span>
+              {release && (
+                <span className="block text-[14px] leading-[1.15] text-[#717171]">(This can only be done if the version is not marked as Current)</span>
+              )}
+            </p>
           )}
 
-          <p className="mt-[20px] text-[20px] font-semibold leading-none">Version #</p>
+          <p className="absolute left-[20px] text-[20px] font-semibold leading-none" style={{ top: 79 + shift }}>Version #</p>
           <TextInput
             aria-label="Version number"
             value={form.name}
             maxLength={64}
             placeholder="v1.0.0"
             onChange={(e) => set('name', e.target.value)}
-            className="mt-[8px] w-[273px] shrink-0"
+            className="absolute left-[20px] w-[273px] font-semibold !text-[20px]"
+            style={{ top: 107 + shift }}
           />
 
-          <p className="mt-[24px] text-[20px] font-semibold leading-none">Release Date</p>
+          <p className="absolute left-[20px] text-[20px] font-semibold leading-none" style={{ top: 162 + shift }}>Release Date</p>
           <TextInput
             aria-label="Release date"
             value={form.displayDate}
             maxLength={64}
             onChange={(e) => set('displayDate', e.target.value)}
-            className="mt-[8px] w-[273px] shrink-0"
+            className="absolute left-[20px] w-[273px] font-semibold !text-[20px]"
+            style={{ top: 190 + shift }}
           />
 
-          <p className="mt-[34px] text-[20px] font-semibold leading-none">Clean Install</p>
-          <div className="mt-[8px]">
+          <p className="absolute left-[20px] text-[20px] font-semibold leading-none" style={{ top: 259 + shift }}>Clean Install</p>
+          <div className="absolute left-[20px]" style={{ top: 287 + shift }}>
             <Checkbox label="Clean install" danger size={37} checked={form.cleanInstall} onChange={(v) => set('cleanInstall', v)} />
           </div>
-          <p className="mt-[8px] text-[18px] font-light leading-[1.15] text-[#acacac]">
+          <p className="absolute left-[20px] w-[274px] text-[18px] font-light leading-[1.15] text-[#acacac]" style={{ top: 332 + shift }}>
             <span className="text-[red]">WARNING:</span> This option will wipe any previously installed modpack files. Make sure users have any data
             they want to keep backed up before updating!
           </p>
 
-          <p className="mt-[28px] text-[20px] font-semibold leading-none">Release Type</p>
-          <div className="mt-[8px] flex gap-[8px]">
-            {(['major', 'minor'] as const).map((type) => (
-              <button
-                key={type}
-                type="button"
-                onClick={() => setType(type)}
-                className={`h-[37px] rounded-[5px] px-[20px] text-[20px] font-semibold capitalize leading-none transition ${
-                  form.releaseType === type ? 'bg-mm-frame text-white' : 'bg-mm-chip text-mm-muted hover:text-white'
-                }`}
-              >
-                {type}
-              </button>
-            ))}
-          </div>
+          <p className="absolute left-[20px] text-[20px] font-semibold leading-none" style={{ top: 469 + shift }}>Release Type</p>
+          {(['major', 'minor'] as const).map((type, i) => (
+            <button
+              key={type}
+              type="button"
+              onClick={() => setType(type)}
+              style={{ top: 497 + shift, left: 20 + i * 108 }}
+              className={`absolute h-[37px] w-[100px] rounded-[5px] text-[20px] font-semibold leading-none transition ${
+                form.releaseType === type ? 'bg-mm-frame text-white' : 'bg-[#1b1c20] text-mm-muted hover:text-white'
+              }`}
+            >
+              {type === 'major' ? 'Major' : 'Minor'}
+            </button>
+          ))}
           <button
             type="button"
             disabled={!major}
             onClick={() => setCustomizing(true)}
             title={major ? 'Card colours and image' : 'Only major releases can be customised'}
-            className={`mt-[8px] h-[37px] w-[273px] shrink-0 rounded-[8px] text-[20px] leading-none transition ${
-              major ? 'border-2 border-mm-frame bg-mm-chip text-white hover:brightness-125' : 'bg-[#1b1c20] text-[#555]'
+            style={{ top: 542 + shift }}
+            className={`absolute left-[20px] h-[37px] w-[273px] rounded-[10px] text-[20px] font-normal leading-none transition ${
+              major ? 'border-2 border-mm-frame bg-mm-chip text-white hover:brightness-125' : 'bg-[#1b1c20] text-[#717171]'
             }`}
           >
             Customize Major Release
           </button>
 
-          <div className="min-h-[24px] flex-1" />
           {release && (
             <button
               type="button"
               onClick={remove}
               disabled={saving || release.status === 'importing'}
               title={release.status === 'importing' ? 'Wait for the import to finish' : undefined}
-              className="h-[37px] w-[273px] shrink-0 rounded-[8px] border-2 border-[#a10000] bg-[#6b0000] text-[20px] font-semibold leading-none hover:brightness-125 disabled:opacity-50"
+              className="absolute left-[20px] top-[673px] h-[37px] w-[273px] rounded-[10px] border border-[#dd3838] bg-[#540000] text-[20px] font-semibold leading-none hover:brightness-125 disabled:opacity-50"
             >
               Delete Version
             </button>
@@ -298,14 +303,15 @@ export default function VersionEditor() {
         {release && <ImportStatus release={release} onChange={setRelease} />}
       </div>
 
-      <div className="absolute left-[373px] top-[26px] flex h-[756px] w-[1033px] flex-col gap-[14px]">
+      {/* Right column: 55px fields 12px apart; on major releases the toolbar sits 38px under the description. */}
+      <div className="absolute left-[371px] top-[26px] flex h-[729px] w-[1036px] flex-col gap-[12px]">
         <input
           aria-label="Update title"
           value={form.title}
           maxLength={120}
           placeholder="Update Title..."
           onChange={(e) => set('title', e.target.value)}
-          className="h-[54px] w-full shrink-0 rounded-[15px] border-2 border-mm-frame bg-mm-bg px-[16px] text-[20px] font-semibold text-white outline-none placeholder:text-[#ccc] focus:border-mm-accent"
+          className="h-[55px] w-full shrink-0 rounded-[15px] border-2 border-mm-frame bg-mm-bg pl-[17px] pr-[16px] text-[20px] font-semibold text-white outline-none backdrop-blur-[50px] placeholder:text-[#ccc] focus:border-mm-accent"
         />
         {major && (
           <input
@@ -314,12 +320,12 @@ export default function VersionEditor() {
             maxLength={500}
             placeholder="Short description..."
             onChange={(e) => set('description', e.target.value)}
-            className="h-[54px] w-full shrink-0 rounded-[15px] border-2 border-mm-frame bg-mm-bg px-[16px] text-[20px] font-semibold text-white outline-none placeholder:text-[#888] focus:border-mm-accent"
+            className="h-[55px] w-full shrink-0 rounded-[15px] border-2 border-mm-frame bg-mm-bg pl-[17px] pr-[16px] text-[20px] font-semibold text-white outline-none backdrop-blur-[50px] placeholder:text-[#888] focus:border-mm-accent"
           />
         )}
         <TextEdit
           key={release?.id ?? 'new'}
-          className="min-h-0 flex-1"
+          className={`min-h-0 flex-1 ${major ? 'mt-[26px]' : ''}`}
           existingHtml={form.changelogHtml}
           handleFormChange={(changelogHtml) => setForm((prev) => (prev ? { ...prev, changelogHtml } : prev))}
         />
@@ -382,11 +388,14 @@ function CustomizeDialog({
   };
 
   return (
-    <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/70" onMouseDown={onClose}>
-      <div className="w-[590px]" onMouseDown={(e) => e.stopPropagation()} role="dialog" aria-label="Customize major release">
-        <div className="flex h-[172px] overflow-hidden rounded-[25px] border-[4px]" style={{ backgroundColor: primary, borderColor: secondary }}>
-          <div className="flex flex-1 flex-col gap-[14px] px-[16px] pt-[14px]">
+    <div className="fixed inset-0 z-[200] flex items-center justify-center bg-[#000000cc]" onMouseDown={onClose}>
+      <div className="w-[591px]" onMouseDown={(e) => e.stopPropagation()} role="dialog" aria-label="Customize major release">
+        {/* Figma "Customize Release": the card itself, 591×174, 5px secondary border, image strip at x 371. */}
+        <div className="relative h-[174px] overflow-hidden rounded-[25px] border-[5px] backdrop-blur-[50px]" style={{ backgroundColor: primary, borderColor: secondary }}>
+          <div className="absolute left-[14px] top-[12px]">
             <ColorField label="Primary Color" value={primary} onChange={setPrimary} />
+          </div>
+          <div className="absolute left-[14px] top-[93px]">
             <ColorField label="Secondary Color" value={secondary} onChange={setSecondary} />
           </div>
           <div
@@ -394,11 +403,15 @@ function CustomizeDialog({
             tabIndex={0}
             onClick={pickImage}
             onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && pickImage()}
-            className="group relative h-full w-[212px] shrink-0 cursor-pointer overflow-hidden border-l-[3px] text-left"
-            style={{ borderColor: secondary }}
+            className="group absolute -top-[5px] -bottom-[5px] left-[371px] right-[-5px] cursor-pointer overflow-hidden bg-[#0000001f] text-left"
           >
-            {shown && <img src={shown} alt="" className="absolute inset-0 size-full object-cover" />}
-            <span className="absolute left-[12px] top-[10px] text-[20px] font-semibold leading-[1.2]">
+            {shown && (
+              <span className="absolute inset-0 border border-white">
+                <img src={shown} alt="" className="size-full object-cover" />
+                <span className="absolute inset-0 bg-[#00000080]" />
+              </span>
+            )}
+            <span className="absolute left-[14px] top-[13px] text-[20px] font-semibold leading-[1.2]">
               {shown ? (
                 <>
                   Click to
@@ -429,14 +442,14 @@ function CustomizeDialog({
             )}
           </div>
         </div>
-        <div className="mt-[14px] flex gap-[10px]">
-          <button type="button" onClick={onClose} className="h-[37px] flex-1 rounded-[8px] bg-mm-chip text-[20px] font-semibold hover:brightness-125">
+        <div className="mt-[18px] flex justify-between">
+          <button type="button" onClick={onClose} className="h-[37px] w-[273px] rounded-[10px] bg-mm-chip text-[20px] font-semibold leading-none hover:brightness-125">
             Discard
           </button>
           <button
             type="button"
             onClick={() => onSave({ primaryColor: primary, secondaryColor: secondary, file, clearImage: cleared && !file })}
-            className="h-[37px] flex-1 rounded-[8px] bg-mm-accent text-[20px] font-semibold hover:brightness-110"
+            className="h-[37px] w-[273px] rounded-[10px] bg-mm-accent text-[20px] font-semibold leading-none hover:brightness-110"
           >
             Save
           </button>
@@ -448,13 +461,10 @@ function CustomizeDialog({
 
 function ColorField({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
   return (
-    <label className="flex flex-col gap-[8px]">
+    <label className="flex flex-col gap-[8px]" title={value.toUpperCase()}>
       <span className="text-[20px] font-semibold leading-none">{label}</span>
-      <span className="flex items-center gap-[10px]">
-        <span className="relative size-[30px] cursor-pointer overflow-hidden rounded-[4px] border-2 border-white" style={{ backgroundColor: value }}>
-          <input type="color" value={value} onChange={(e) => onChange(e.target.value)} className="absolute inset-0 cursor-pointer opacity-0" aria-label={label} />
-        </span>
-        <span className="font-mono text-[15px] uppercase text-white/70">{value}</span>
+      <span className="relative size-[30px] cursor-pointer overflow-hidden rounded-[5px] border border-white" style={{ backgroundColor: value }}>
+        <input type="color" value={value} onChange={(e) => onChange(e.target.value)} className="absolute inset-0 cursor-pointer opacity-0" aria-label={label} />
       </span>
     </label>
   );

@@ -24,7 +24,7 @@ function FadingName({ children }: { children: string }) {
     <p
       ref={ref}
       title={children}
-      className="w-[245px] overflow-hidden whitespace-nowrap text-[20px] font-bold leading-[1.2]"
+      className="w-[259px] overflow-hidden whitespace-nowrap text-[20px] font-bold leading-[1.2]"
       style={overflows ? { maskImage: 'linear-gradient(90deg, #000 68%, transparent)', WebkitMaskImage: 'linear-gradient(90deg, #000 68%, transparent)' } : undefined}
     >
       {children}
@@ -85,7 +85,7 @@ export function PackCard({
           {right.label}
         </CardButton>
       </div>
-      {dimmed && <div className="absolute inset-0 cursor-not-allowed bg-mm-bg/60" onClick={(e) => e.stopPropagation()} />}
+      {dimmed && <div className="absolute inset-0 cursor-not-allowed bg-[#00000099]" onClick={(e) => e.stopPropagation()} />}
     </div>
   );
 }
@@ -100,7 +100,7 @@ export function AddCard({ onClick, dimmed, label = 'Add modpack' }: { onClick: (
       className="group relative flex h-[63px] w-[368px] shrink-0 items-center justify-center overflow-hidden rounded-[25px] bg-mm-surface"
     >
       <img src="/ui/circle-plus.svg" alt="" width={80} height={80} className="transition-transform group-hover:scale-110" />
-      {dimmed && <span className="absolute inset-0 cursor-not-allowed bg-mm-bg/60" />}
+      {dimmed && <span className="absolute inset-0 cursor-not-allowed bg-[#00000099]" />}
     </button>
   );
 }

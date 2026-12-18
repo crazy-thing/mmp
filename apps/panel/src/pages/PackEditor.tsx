@@ -132,7 +132,7 @@ export default function PackEditor({ isNew = false }: { isNew?: boolean }) {
         tabIndex={0}
         onClick={() => chooseImage('thumbnail')}
         onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && chooseImage('thumbnail')}
-        className="group absolute left-[22px] top-[19px] size-[150px] cursor-pointer overflow-hidden rounded-[25px] border-2 border-mm-frame bg-mm-bg text-left backdrop-blur-[50px]"
+        className="group mm-frame absolute left-[22px] top-[19px] size-[150px] cursor-pointer overflow-hidden rounded-[25px] bg-mm-bg text-left backdrop-blur-[50px]"
       >
         {logo ? (
           <>
@@ -159,7 +159,7 @@ export default function PackEditor({ isNew = false }: { isNew?: boolean }) {
         tabIndex={0}
         onClick={() => chooseImage('banner')}
         onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && chooseImage('banner')}
-        className="group absolute left-[22px] top-[211px] h-[150px] w-[694px] cursor-pointer overflow-hidden rounded-[25px] border-2 border-mm-frame bg-mm-bg text-left backdrop-blur-[50px]"
+        className="group mm-frame absolute left-[22px] top-[211px] h-[150px] w-[694px] cursor-pointer overflow-hidden rounded-[25px] bg-mm-bg text-left backdrop-blur-[50px]"
       >
         {banner ? (
           <>
@@ -171,16 +171,19 @@ export default function PackEditor({ isNew = false }: { isNew?: boolean }) {
           </>
         ) : (
           <>
-            <span className="absolute left-[20px] top-[16px] text-[20px] font-semibold leading-none">Upload Title Image</span>
-            <span className="absolute bottom-[16px] left-[20px] text-[15px] text-mm-muted">
-              Shown above the Play button. Without one the launcher shows the title as text.
+            {/* Figma shows only the label; the hint lives in a tooltip. */}
+            <span
+              className="absolute left-[20px] top-[16px] text-[20px] font-semibold leading-none"
+              title="Shown above the Play button. Without one the launcher shows the title as text."
+            >
+              Upload Title Image
             </span>
           </>
         )}
       </div>
 
       {/* Background */}
-      <div className="absolute left-[1131px] top-[21px] flex h-[54px] w-[279px] items-center overflow-hidden rounded-[10px] border-2 border-mm-frame bg-mm-bg backdrop-blur-[50px]">
+      <div className="mm-frame absolute left-[1131px] top-[21px] flex h-[54px] w-[279px] items-center overflow-hidden rounded-[10px] bg-mm-bg backdrop-blur-[50px]">
         <button type="button" onClick={() => chooseImage('background')} className="h-full flex-1 text-[20px] font-semibold leading-none hover:text-mm-accent">
           {background ? 'Change Background' : 'Upload Background Image'}
         </button>
@@ -195,7 +198,7 @@ export default function PackEditor({ isNew = false }: { isNew?: boolean }) {
           value={form.name}
           maxLength={80}
           onChange={(e) => set('name', e.target.value)}
-          className="absolute left-[17px] top-[42px] h-[37px] w-[273px] rounded-[2px] bg-mm-chip px-[10px] text-[18px] text-white outline-none focus:ring-1 focus:ring-mm-accent"
+          className="absolute left-[17px] top-[42px] h-[37px] w-[273px] rounded-[2px] border border-mm-line bg-mm-chip px-[10px] text-[18px] text-white outline-none focus:border-mm-accent"
         />
       </Frame>
 

@@ -1,4 +1,3 @@
-import { Bug, Rocket, Settings as SettingsIcon } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router';
 import { api } from '../api';
@@ -32,41 +31,49 @@ function usePanelAddress(): string | null {
 
 // ---------- nav ----------
 
+/**
+ * Figma's own icons, drawn as masks so they take the text colour (grey, white when active).
+ * `x` is where each item starts on the 1480px nav bar in Figma and `gap` its icon-to-label space: Roboto is narrower than Figma's
+ * SF Pro Rounded, so placing them by position keeps the bar matching instead of drifting left.
+ */
 const NAV = [
-  { to: '/', label: 'Dashboard', icon: <img src="/ui/nav-home.svg" alt="" width={19} height={19} />, end: false },
-  { to: '/access', label: 'Manage Access', icon: <img src="/ui/nav-user.svg" alt="" width={16} height={19} />, end: false },
-  { to: '/launcher', label: 'Launcher', icon: <Rocket size={19} strokeWidth={2.5} />, end: false },
-  { to: '/reports', label: 'Bug Reports', icon: <Bug size={19} strokeWidth={2.5} />, end: false },
-  { to: '/settings', label: 'Settings', icon: <SettingsIcon size={19} strokeWidth={2.5} />, end: false },
+  { to: '/', label: 'Dashboard', icon: 'nav-home.svg', w: 19, h: 19, x: 596, gap: 10 },
+  { to: '/access', label: 'Manage Access', icon: 'nav-user.svg', w: 16, h: 19, x: 771, gap: 11 },
+  { to: '/launcher', label: 'Launcher', icon: 'nav-rocket.svg', w: 19, h: 19, x: 987, gap: 10 },
+  { to: '/reports', label: 'Bug Reports', icon: 'nav-bug.svg', w: 19, h: 17, x: 1138, gap: 8 },
+  { to: '/settings', label: 'Settings', icon: 'nav-gear.svg', w: 19, h: 19, x: 1313, gap: 7 },
 ];
 
 /** The dashboard covers the pack screens, so it stays lit for /packs/... too. */
 const isDashboard = (path: string) => path === '/' || path.startsWith('/packs');
 
+function NavIcon({ src, w, h }: { src: string; w: number; h: number }) {
+  const mask = `url(/ui/${src}) center / contain no-repeat`;
+  return <span aria-hidden className="shrink-0 bg-current" style={{ width: w, height: h, mask, WebkitMask: mask }} />;
+}
+
 function NavBar() {
   const { pathname } = useLocation();
   return (
-    <nav className="absolute left-[41px] top-[24px] flex h-[76px] items-center rounded-[100px] bg-mm-surface pl-[15px] pr-[18px]">
-      <img src="/ui/mmpanel-logo.png" alt="" width={50} height={50} className="size-[50px] rounded-full object-cover" />
-      <p className="ml-[8px] whitespace-nowrap text-[30px] font-semibold leading-none">Modpack Management Panel</p>
-      <div className="ml-[72px] flex items-center gap-[6px]">
-        {NAV.map((item) => (
-          <NavLink
-            key={item.to}
-            to={item.to}
-            end={item.end}
-            className={({ isActive }) => {
-              const active = item.to === '/' ? isDashboard(pathname) : isActive;
-              return `flex h-[40px] items-center gap-[10px] whitespace-nowrap rounded-[8px] pl-[13px] pr-[14px] text-[20px] font-semibold leading-none transition ${
-                active ? 'bg-mm-accent text-white [&_img]:brightness-0 [&_img]:invert' : 'text-mm-muted hover:text-white'
-              }`;
-            }}
-          >
-            {item.icon}
-            {item.label}
-          </NavLink>
-        ))}
-      </div>
+    <nav className="absolute left-[41px] top-[24px] h-[76px] w-[1480px] rounded-[100px] bg-mm-surface">
+      <img src="/ui/mmpanel-logo.png" alt="" width={50} height={50} className="absolute left-[15px] top-[13px] size-[50px] rounded-full object-cover" />
+      <p className="absolute left-[73px] top-1/2 -translate-y-1/2 whitespace-nowrap text-[30px] font-semibold leading-none">Modpack Management Panel</p>
+      {NAV.map((item) => (
+        <NavLink
+          key={item.to}
+          to={item.to}
+          style={{ left: item.x, gap: item.gap }}
+          className={({ isActive }) => {
+            const active = item.to === '/' ? isDashboard(pathname) : isActive;
+            return `absolute top-[18px] flex h-[40px] items-center whitespace-nowrap rounded-[8px] pl-[11px] pr-[10px] text-[20px] font-semibold leading-none transition ${
+              active ? 'bg-mm-accent text-white' : 'text-[#878787] hover:text-white'
+            }`;
+          }}
+        >
+          <NavIcon src={item.icon} w={item.w} h={item.h} />
+          {item.label}
+        </NavLink>
+      ))}
     </nav>
   );
 }
