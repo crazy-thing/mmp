@@ -62,8 +62,11 @@ jobs:
           images: |
             crazything1/mmp
             ghcr.io/${{ github.repository_owner }}/mmp
-          # Pre-releases (5.0.0-alpha.1) only get their exact tag; latest/5/5.0 move on full releases.
+          # Every release, pre-releases included, moves latest. 5 and 5.0 move on full releases only.
+          flavor: |
+            latest=false
           tags: |
+            type=raw,value=latest
             type=semver,pattern={{version}},value=${{ steps.version.outputs.version }}
             type=semver,pattern={{major}}.{{minor}},value=${{ steps.version.outputs.version }}
             type=semver,pattern={{major}},value=${{ steps.version.outputs.version }}
