@@ -1,6 +1,6 @@
 {
   "name": "@mmp/importers",
-  "version": "5.0.0-alpha.2",
+  "version": "5.0.0-alpha.3",
   "private": true,
   "type": "module",
   "exports": {
