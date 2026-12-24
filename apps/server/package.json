@@ -1,6 +1,6 @@
 {
   "name": "@mmp/server",
-  "version": "5.0.0-alpha.7",
+  "version": "5.0.0-alpha.8",
   "private": true,
   "type": "module",
   "scripts": {

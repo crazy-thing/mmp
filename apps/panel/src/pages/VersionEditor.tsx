@@ -2,6 +2,7 @@ import { DEFAULT_MINOR_TITLE, type AdminRelease, type MissingFile, type ReleaseT
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router';
 import { api, errorMessage, mediaUrl, releaseZipUrl } from '../api';
+import ColorPicker from '../components/ColorPicker';
 import PackSidebar from '../components/PackSidebar';
 import Shell from '../components/Shell';
 import TextEdit from '../components/TextEdit';
@@ -383,6 +384,8 @@ function CustomizeDialog({
 }) {
   const [primary, setPrimary] = useState(primaryColor);
   const [secondary, setSecondary] = useState(secondaryColor);
+  /** Which colour's wheel is open. */
+  const [picking, setPicking] = useState<'primary' | 'secondary' | null>(null);
   const [file, setFile] = useState<File | null>(null);
   const [cleared, setCleared] = useState(false);
   const fileUrl = useMemo(() => (file ? URL.createObjectURL(file) : null), [file]);
@@ -392,10 +395,14 @@ function CustomizeDialog({
   const shown = fileUrl ?? (cleared ? null : image);
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (picking) setPicking(null);
+      else onClose();
+    };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  }, [onClose, picking]);
 
   const pickImage = async () => {
     const [picked] = await pickFiles(IMAGE_ACCEPT);
@@ -406,15 +413,37 @@ function CustomizeDialog({
   };
 
   return (
-    <div className="fixed inset-0 z-[200] flex items-center justify-center bg-[#000000cc]" onMouseDown={onClose}>
-      <div className="w-[591px]" onMouseDown={(e) => e.stopPropagation()} role="dialog" aria-label="Customize major release">
+    <div className="fixed inset-0 z-[200] flex items-center justify-center bg-[#000000cc]" onMouseDown={() => (picking ? setPicking(null) : onClose())}>
+      <div
+        className="relative w-[591px]"
+        onMouseDown={(e) => {
+          e.stopPropagation();
+          setPicking(null);
+        }}
+        role="dialog"
+        aria-label="Customize major release"
+      >
+        {/* Beside the card, so its colours can be watched while picking. */}
+        {picking && (
+          <div
+            key={picking}
+            className="absolute right-full top-1/2 mr-[24px] -translate-y-1/2 transition-opacity duration-150 starting:opacity-0"
+            onMouseDown={(e) => e.stopPropagation()}
+          >
+            {picking === 'primary' ? (
+              <ColorPicker label="Primary Color" value={primary} onChange={setPrimary} />
+            ) : (
+              <ColorPicker label="Secondary Color" value={secondary} onChange={setSecondary} />
+            )}
+          </div>
+        )}
         {/* Figma "Customize Release": the card itself, 591×174, 5px secondary border, image strip at x 371. */}
         <div className="relative h-[174px] overflow-hidden rounded-[25px] border-[5px] backdrop-blur-[50px]" style={{ backgroundColor: primary, borderColor: secondary }}>
           <div className="absolute left-[14px] top-[12px]">
-            <ColorField label="Primary Color" value={primary} onChange={setPrimary} />
+            <ColorField label="Primary Color" value={primary} open={picking === 'primary'} onClick={() => setPicking(picking === 'primary' ? null : 'primary')} />
           </div>
           <div className="absolute left-[14px] top-[93px]">
-            <ColorField label="Secondary Color" value={secondary} onChange={setSecondary} />
+            <ColorField label="Secondary Color" value={secondary} open={picking === 'secondary'} onClick={() => setPicking(picking === 'secondary' ? null : 'secondary')} />
           </div>
           <div
             role="button"
@@ -477,14 +506,23 @@ function CustomizeDialog({
   );
 }
 
-function ColorField({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
+function ColorField({ label, value, open, onClick }: { label: string; value: string; open: boolean; onClick: () => void }) {
   return (
-    <label className="flex flex-col gap-[8px]" title={value.toUpperCase()}>
+    <button
+      type="button"
+      aria-label={label}
+      aria-expanded={open}
+      title={value.toUpperCase()}
+      onMouseDown={(e) => e.stopPropagation()}
+      onClick={onClick}
+      className="group flex flex-col gap-[8px] text-left"
+    >
       <span className="text-[20px] font-semibold leading-none">{label}</span>
-      <span className="relative size-[30px] cursor-pointer overflow-hidden rounded-[5px] border border-white" style={{ backgroundColor: value }}>
-        <input type="color" value={value} onChange={(e) => onChange(e.target.value)} className="absolute inset-0 cursor-pointer opacity-0" aria-label={label} />
-      </span>
-    </label>
+      <span
+        className={`size-[30px] rounded-full border-2 border-white transition-shadow ${open ? 'shadow-[0_0_0_3px_rgba(255,255,255,0.35)]' : 'group-hover:shadow-[0_0_0_3px_rgba(255,255,255,0.2)]'}`}
+        style={{ backgroundColor: value }}
+      />
+    </button>
   );
 }
 
