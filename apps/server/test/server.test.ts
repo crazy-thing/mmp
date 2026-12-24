@@ -330,6 +330,9 @@ describe('media', () => {
     await collectGarbage(server.ctx.db, server.ctx.blobs, server.ctx.settings);
 
     const config = (await server.app.inject({ url: '/api/v1/launcher/config' })).json() as LauncherConfig;
+    // Launchers recognise the panel by this, so it must never change.
+    expect(config.id).toMatch(/^[\w-]{10,}$/);
+    expect((await server.app.inject({ url: '/api/v1/launcher/config' })).json().id).toBe(config.id);
     expect(config).toMatchObject({ name: 'Migos', logoUrl: `/media/${logo}`, backgroundUrl: null });
     expect((await server.app.inject({ url: config.logoUrl! })).statusCode).toBe(200);
   });

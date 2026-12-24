@@ -42,6 +42,8 @@ export interface ApiError {
 // ---------- Public (launcher-facing) DTOs ----------
 
 export interface LauncherConfig {
+  /** Stays the same when the panel's address changes, so launchers can tell it's the same panel. Missing before 5.0.0-alpha.7. */
+  id?: string;
   name: string;
   /** Title art shown on the loading screen. Without one the launcher shows `name` as text. */
   logoUrl: string | null;

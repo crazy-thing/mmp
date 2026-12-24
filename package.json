@@ -1,7 +1,7 @@
 {
   "name": "mmp",
   "private": true,
-  "version": "5.0.0-alpha.6",
+  "version": "5.0.0-alpha.7",
   "description": "MMP - Modpack Management Panel: the self-hosted server and admin panel for MML",
   "type": "module",
   "workspaces": [

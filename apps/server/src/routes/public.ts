@@ -33,6 +33,7 @@ export async function publicRoutes(app: FastifyInstance, ctx: AppContext) {
   // ---------- launcher config ----------
 
   app.get('/launcher/config', async (): Promise<LauncherConfig> => ({
+    id: ctx.settings.get('panelId'),
     name: ctx.settings.get('communityName'),
     logoUrl: mediaUrl(ctx.settings.get('launcherLogo')),
     backgroundUrl: mediaUrl(ctx.settings.get('launcherBackground')),

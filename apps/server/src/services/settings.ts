@@ -1,9 +1,11 @@
 import { eq } from 'drizzle-orm';
 import type { Db } from '../db';
 import { settings } from '../db/schema';
-import { newToken } from '../lib/ids';
+import { newId, newToken } from '../lib/ids';
 
 interface SettingsShape {
+  /** Public and permanent. Launchers use it to recognise this panel at a new address. */
+  panelId: string;
   communityName: string;
   publicUrl: string;
   curseforgeApiKey: string;
@@ -14,7 +16,7 @@ interface SettingsShape {
   setupCode: string;
 }
 
-const DEFAULTS: Omit<SettingsShape, 'playerTokenSecret'> = {
+const DEFAULTS: Omit<SettingsShape, 'panelId' | 'playerTokenSecret'> = {
   communityName: 'My Community',
   publicUrl: '',
   curseforgeApiKey: '',
@@ -29,10 +31,11 @@ export class SettingsService {
   get<K extends keyof SettingsShape>(key: K): SettingsShape[K] {
     const row = this.db.select().from(settings).where(eq(settings.key, key)).get();
     if (row) return JSON.parse(row.value) as SettingsShape[K];
-    if (key === 'playerTokenSecret') {
-      const secret = newToken();
-      this.set('playerTokenSecret', secret);
-      return secret as SettingsShape[K];
+    // Made on first use, then kept.
+    if (key === 'playerTokenSecret' || key === 'panelId') {
+      const value = (key === 'panelId' ? newId() : newToken()) as SettingsShape[K];
+      this.set(key, value);
+      return value;
     }
     return DEFAULTS[key as keyof typeof DEFAULTS] as SettingsShape[K];
   }
