@@ -88,6 +88,8 @@ export const releases = sqliteTable(
     importMessage: text('import_message').notNull().default(''),
     error: text('error'),
     sourceFilename: text('source_filename').notNull(),
+    /** Where the original zip is kept, relative to the zips folder. Null for versions added before zips were kept. */
+    sourceZip: text('source_zip'),
     sourceFormat: text('source_format').$type<'curseforge' | 'modrinth'>(),
     /** Files list and loader info. Pack/release names are filled in when served. */
     manifest: text('manifest', { mode: 'json' }).$type<Pick<Manifest, 'minecraft' | 'loader' | 'files'>>(),

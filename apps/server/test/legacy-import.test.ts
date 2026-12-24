@@ -1,9 +1,10 @@
-import { readFile } from 'node:fs/promises';
+import { readFile, readdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import Database from 'better-sqlite3';
 import type { AdminPack, AdminRelease, LegacyImportStatus, LegacyPreview, Media } from '@mmp/schema';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { writeZip } from '../../../packages/importers/test/fixtures';
+import { releases } from '../src/db/schema';
 import { currentSetupCode } from '../src/services/setup';
 import { PNG, createTestServer, sessionCookie, uploadFile, type TestServer } from './helpers';
 
@@ -160,6 +161,22 @@ describe('importing from a v4 panel', () => {
     await runImport(await legacyDb([{ ...pack(), name: 'MY PACK', status: 'released', mainVersion: next, versions: [current, next] }]), ['1']);
     expect(await packsNow()).toEqual([before]);
     expect(await releasesOf(before!)).toHaveLength(3);
+  });
+
+  it('adds the original zips to versions imported before zips were kept', async () => {
+    await runImport(await legacyDb([pack()]), ['1']);
+    const [mine] = await packsNow();
+    expect(await readdir(join(server.dir, 'zips', mine!.slug))).toHaveLength(2);
+    await rm(join(server.dir, 'zips'), { recursive: true });
+    server.ctx.db.update(releases).set({ sourceZip: null }).run();
+
+    const uploadId = await legacyDb([pack()]);
+    expect((await call<LegacyPreview>('POST', '/legacy-import/preview', { uploadId })).body.packs).toMatchObject([
+      { newVersions: 0, newZips: 2, newBytes: 2000, newCurrentZips: 1 },
+    ]);
+    expect(await runImport(uploadId, ['1'])).toMatchObject({ state: 'finished', skipped: 2, zips: 2, ready: 0 });
+    expect((await releasesOf(mine!)).map((r) => [r.hasZip, r.status])).toEqual([[true, 'ready'], [true, 'ready']]);
+    expect((await readdir(join(server.dir, 'zips', mine!.slug))).sort()).toEqual(['Pack (new)-v1.0.0.zip', 'Pack (new)-v1.1.0.zip']);
   });
 
   it('can import only the current version', async () => {

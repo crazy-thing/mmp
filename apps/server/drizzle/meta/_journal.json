@@ -29,6 +29,13 @@
       "when": 1795400000000,
       "tag": "0003_release_types",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1798070000000,
+      "tag": "0004_release_zips",
+      "breakpoints": true
     }
   ]
 }

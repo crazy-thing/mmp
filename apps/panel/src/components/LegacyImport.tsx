@@ -38,6 +38,7 @@ function Progress({ status, onStop, onAgain }: { status: LegacyImportStatus; onS
       {status.message && <p className="truncate text-[17px]">{status.message}</p>}
       <p className="text-[17px] text-[#ccc]">
         {status.ready} ready · {status.needsFiles} need files · {status.failed} failed · {status.skipped} already here
+        {status.zips > 0 ? ` (${status.zips} got their zip)` : ''}
       </p>
       {status.warnings.length > 0 && (
         <ul className="max-h-[200px] list-disc overflow-y-auto rounded-[10px] bg-mm-surface py-[12px] pl-[32px] pr-[14px] text-[15px] leading-[1.4] text-[#ffb957]">
@@ -90,7 +91,7 @@ export default function LegacyImport({ hasCurseforgeApiKey }: { hasCurseforgeApi
       setUpload({ id, preview });
       // Packs already here start unticked, unless they may be left over from an earlier import.
       const resuming = status !== null && status.state !== 'idle';
-      setChosen(new Set(preview.packs.filter((p) => p.newVersions > 0 && (!p.exists || resuming)).map((p) => p.id)));
+      setChosen(new Set(preview.packs.filter((p) => p.newVersions + p.newZips > 0 && (!p.exists || resuming)).map((p) => p.id)));
     } catch (err) {
       notify(errorMessage(err));
     } finally {
@@ -143,6 +144,7 @@ export default function LegacyImport({ hasCurseforgeApiKey }: { hasCurseforgeApi
   const picked = preview.packs.filter((p) => chosen.has(p.id));
   const size = picked.reduce((sum, p) => sum + (currentOnly ? p.newCurrentBytes : p.newBytes), 0);
   const count = picked.reduce((sum, p) => sum + (currentOnly ? p.newCurrent : p.newVersions), 0);
+  const zips = picked.reduce((sum, p) => sum + (currentOnly ? p.newCurrentZips : p.newZips), 0);
   const toggle = (id: string, on: boolean) =>
     setChosen((prev) => {
       const next = new Set(prev);
@@ -158,7 +160,7 @@ export default function LegacyImport({ hasCurseforgeApiKey }: { hasCurseforgeApi
           <label key={pack.id} className="flex h-[46px] cursor-pointer items-center gap-[14px] rounded-[10px] bg-mm-surface px-[14px] text-[18px]">
             <Checkbox label={pack.name} checked={chosen.has(pack.id)} onChange={(on) => toggle(pack.id, on)} />
             <span className="min-w-0 flex-1 truncate font-semibold">{pack.name}</span>
-            {pack.exists && <span className="text-[15px] text-[#ffb957]">{pack.newVersions > 0 ? `Already here, ${pack.newVersions} to add` : 'Already here'}</span>}
+            {pack.exists && <span className="text-[15px] text-[#ffb957]">{['Already here', pack.newVersions > 0 && `${pack.newVersions} to add`, pack.newZips > 0 && `${pack.newZips} missing their zip`].filter(Boolean).join(', ')}</span>}
             <span className="w-[250px] truncate text-right text-[15px] text-mm-muted">
               {pack.versions} {pack.versions === 1 ? 'version' : 'versions'}
               {pack.currentVersion ? `, current ${pack.currentVersion}` : ''}
@@ -202,6 +204,7 @@ export default function LegacyImport({ hasCurseforgeApiKey }: { hasCurseforgeApi
         </CardButton>
         <span className="text-[17px] text-[#ccc]">
           {picked.length} {picked.length === 1 ? 'modpack' : 'modpacks'}, {count} {count === 1 ? 'version' : 'versions'}
+          {zips > 0 ? `, ${zips} original ${zips === 1 ? 'zip' : 'zips'}` : ''}
           {size > 0 ? `, about ${formatSize(size)} to download` : ''}
         </span>
       </div>

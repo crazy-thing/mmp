@@ -8,6 +8,8 @@ interface PacksState {
   packs: AdminPack[];
   loaded: boolean;
   refresh: () => Promise<void>;
+  /** Shows the new order at once, then saves it. */
+  reorder: (ids: string[]) => Promise<void>;
 }
 
 const PacksContext = createContext<PacksState | null>(null);
@@ -27,12 +29,25 @@ export function PacksProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  const reorder = useCallback(
+    async (ids: string[]) => {
+      setPacks((prev) => [...prev].sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id)));
+      try {
+        setPacks(await api.reorderPacks(ids));
+      } catch (err) {
+        notify(`Couldn't save the order: ${errorMessage(err)}`);
+        await refresh();
+      }
+    },
+    [refresh],
+  );
+
   useEffect(() => {
     void refresh();
   }, [refresh]);
   useRefreshOnFocus(refresh);
 
-  return <PacksContext.Provider value={{ packs, loaded, refresh }}>{children}</PacksContext.Provider>;
+  return <PacksContext.Provider value={{ packs, loaded, refresh, reorder }}>{children}</PacksContext.Provider>;
 }
 
 export function usePacks(): PacksState {

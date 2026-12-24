@@ -3,6 +3,7 @@ import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 import { mediaUrl } from '../api';
 import { usePacks } from '../packs';
+import SortableList from './SortableList';
 import { CardButton, StatusBadge } from './ui';
 
 export interface CardAction {
@@ -114,6 +115,7 @@ export interface DraftPack {
 /**
  * The pack list. The active card can swap its two buttons (Save/Discard, Go Back/Add Version);
  * while a form is open the other cards are dimmed so unsaved work isn't lost by a stray click.
+ * Otherwise cards can be dragged up and down, which sets the order in the launcher too.
  */
 export default function PackSidebar({
   activeId,
@@ -128,14 +130,13 @@ export default function PackSidebar({
   draft?: DraftPack;
   lock?: boolean;
 }) {
-  const { packs } = usePacks();
+  const { packs, reorder } = usePacks();
   const navigate = useNavigate();
 
   const cardFor = (pack: AdminPack) => {
     const active = pack.id === activeId;
     return (
       <PackCard
-        key={pack.id}
         name={active && draft ? draft.name : pack.name}
         status={active && draft ? draft.status : pack.status}
         thumbnail={active && draft ? draft.thumbnail : mediaUrl(pack.thumbnail)}
@@ -162,7 +163,15 @@ export default function PackSidebar({
           right={actions.right}
         />
       )}
-      {packs.map(cardFor)}
+      {packs.length > 0 && (
+        <SortableList
+          items={packs.map((pack) => ({ id: pack.id, node: cardFor(pack) }))}
+          itemHeight={158}
+          gap={14}
+          disabled={lock || packs.length < 2}
+          onReorder={(ids) => void reorder(ids)}
+        />
+      )}
       <AddCard onClick={() => navigate('/packs/new')} dimmed={lock} />
     </>
   );

@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises';
+import { readFile, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { AdminPack, AdminRelease, LauncherConfig, Manifest, PlayerSession, PublicPack } from '@mmp/schema';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -642,5 +642,71 @@ describe('reports', () => {
     });
     expect(deleted.statusCode).toBe(200);
     expect((await server.app.inject({ method: 'GET', url: '/api/v1/admin/reports', headers: { cookie } })).json()).toEqual([]);
+  });
+});
+
+describe('original zips and pack order', () => {
+  const zipsIn = (slug: string) => readdir(join(server.dir, 'zips', slug)).catch(() => null);
+  const download = (id: string, headers: Record<string, string> = { cookie }) =>
+    server.app.inject({ url: `/api/v1/admin/releases/${id}/zip`, headers });
+  const addRelease = async (pack: AdminPack, filename: string, data: Buffer, reimport?: string): Promise<AdminRelease> => {
+    const uploadId = await uploadFile(server.app, cookie, filename, data, 4096);
+    const res = await server.app.inject({
+      method: 'POST',
+      url: reimport ? `/api/v1/admin/releases/${reimport}/reimport` : `/api/v1/admin/packs/${pack.id}/releases`,
+      headers: { cookie },
+      payload: { uploadId, name: filename },
+    });
+    expect(res.statusCode, res.body).toBe(200);
+    await server.ctx.imports.idle();
+    return (await server.app.inject({ url: `/api/v1/admin/releases/${res.json().id}`, headers: { cookie } })).json();
+  };
+
+  it('keeps the original zip, serves it to admins only, and cleans up after itself', async () => {
+    cookie = await setup();
+    const pack = await createPack();
+    const file = join(server.dir, 'a.mrpack');
+    await modrinthPack(file, { 'config/a.txt': 'a' });
+    const zip = await readFile(file);
+
+    const first = await addRelease(pack, 'Pack "é" 1.zip', zip);
+    const second = await addRelease(pack, 'Pack "é" 1.zip', zip);
+    expect(first.hasZip).toBe(true);
+    expect((await zipsIn(pack.slug))!.sort()).toEqual(['Pack _é_ 1 (2).zip', 'Pack _é_ 1.zip']);
+
+    const res = await download(first.id);
+    expect(res.statusCode).toBe(200);
+    expect(res.rawPayload.equals(zip)).toBe(true);
+    expect(res.headers['content-disposition']).toBe(`attachment; filename="Pack ___ 1.zip"; filename*=UTF-8''Pack%20%22%C3%A9%22%201.zip`);
+    expect((await download(first.id, {})).statusCode).toBe(401);
+
+    // Replacing the file replaces the kept zip; a broken one is never offered.
+    await modrinthPack(file, { 'config/a.txt': 'b' });
+    const next = await readFile(file);
+    await addRelease(pack, '../../evil.zip', next, first.id);
+    expect((await download(first.id)).rawPayload.equals(next)).toBe(true);
+    expect((await zipsIn(pack.slug))!.sort()).toEqual(['Pack _é_ 1 (2).zip', '_.._evil.zip']);
+    expect(await addRelease(pack, 'bad.zip', Buffer.from('nope'))).toMatchObject({ status: 'failed', hasZip: false });
+
+    await server.app.inject({ method: 'DELETE', url: `/api/v1/admin/releases/${second.id}`, headers: { cookie } });
+    expect(await zipsIn(pack.slug)).toEqual(['_.._evil.zip']);
+    await server.app.inject({ method: 'DELETE', url: `/api/v1/admin/packs/${pack.id}`, headers: { cookie } });
+    expect(await zipsIn(pack.slug)).toBeNull();
+  });
+
+  it('reorders packs here and in the launcher, and adds new ones at the end', async () => {
+    cookie = await setup();
+    const [a, b, c] = [await createPack(), await createPack(), await createPack()];
+    const order = (packIds: string[]) =>
+      server.app.inject({ method: 'PUT', url: '/api/v1/admin/packs/order', headers: { cookie }, payload: { packIds } });
+    const ids = (res: { json(): unknown }) => (res.json() as AdminPack[]).map((p) => p.id);
+
+    expect(ids(await order([c.id, a.id, b.id]))).toEqual([c.id, a.id, b.id]);
+    expect(((await server.app.inject({ url: '/api/v1/packs' })).json() as PublicPack[]).map((p) => p.slug)).toEqual([c.slug, a.slug, b.slug]);
+    // From a page that hadn't seen every pack, and still had a deleted one.
+    expect(ids(await order(['gone', b.id]))).toEqual([b.id, c.id, a.id]);
+    const d = await createPack();
+    expect(ids(await server.app.inject({ url: '/api/v1/admin/packs', headers: { cookie } }))).toEqual([b.id, c.id, a.id, d.id]);
+    expect((await server.app.inject({ method: 'PUT', url: '/api/v1/admin/packs/order', payload: { packIds: [] } })).statusCode).toBe(401);
   });
 });

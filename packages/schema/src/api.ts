@@ -183,6 +183,9 @@ export interface MissingFile {
   pageUrl: string | null;
 }
 
+/** Every pack id in the order players see them. */
+export const packOrderBodySchema = z.object({ packIds: z.array(z.string()).max(10_000) });
+
 export interface AdminRelease {
   id: string;
   packId: string;
@@ -205,6 +208,8 @@ export interface AdminRelease {
   importMessage: string;
   error: string | null;
   sourceFilename: string;
+  /** The original zip is kept on the server and can be downloaded. */
+  hasZip: boolean;
   sourceFormat: 'curseforge' | 'modrinth' | null;
   minecraft: string | null;
   loader: Loader | null;
@@ -271,6 +276,9 @@ export interface LegacyPackPreview {
   /** The same for the current version alone. */
   newCurrent: number;
   newCurrentBytes: number;
+  /** Versions already here whose original zip isn't kept yet, so only the zip is copied. Counted in the bytes above. */
+  newZips: number;
+  newCurrentZips: number;
 }
 
 export interface LegacyPreview {
@@ -301,6 +309,8 @@ export interface LegacyImportStatus {
   failed: number;
   /** Already on this server. */
   skipped: number;
+  /** Of those, how many got their original zip added. */
+  zips: number;
   warnings: string[];
 }
 

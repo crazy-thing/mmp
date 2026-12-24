@@ -105,6 +105,8 @@ export const api = {
   createPack: (body: PackBody) => post<AdminPack>('/admin/packs', body),
   updatePack: (id: string, body: PackBody) => put<AdminPack>(`/admin/packs/${id}`, body),
   deletePack: (id: string) => del(`/admin/packs/${id}`),
+  /** Every pack id in the order the launcher should show them. */
+  reorderPacks: (packIds: string[]) => put<AdminPack[]>('/admin/packs/order', { packIds }),
   setChannel: (packId: string, channel: ChannelName, releaseId: string | null) =>
     put<AdminPack>(`/admin/packs/${packId}/channels/${channel}`, { releaseId }),
 
@@ -148,6 +150,9 @@ export const api = {
   health: () => get<ServerHealth>('/admin/system/health'),
   updateStatus: (refresh = false) => get<UpdateStatus>(`/admin/system/update${refresh ? '?refresh=1' : ''}`),
 };
+
+/** Downloads a version's original zip. */
+export const releaseZipUrl = (releaseId: string) => `${BASE}/admin/releases/${releaseId}/zip`;
 
 export const mediaUrl = (sha256: string | null | undefined) => (sha256 ? `/media/${sha256}` : null);
 

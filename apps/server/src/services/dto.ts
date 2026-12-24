@@ -46,6 +46,8 @@ export function toAdminRelease(release: ReleaseRow, channelRows: ChannelRow[]): 
     importMessage: release.importMessage,
     error: release.error,
     sourceFilename: release.sourceFilename,
+    // A failed replacement still has the previous zip on disk, but it no longer matches the file name.
+    hasZip: release.sourceZip !== null && (release.status === 'ready' || release.status === 'needs_files'),
     sourceFormat: release.sourceFormat,
     minecraft: release.manifest?.minecraft ?? null,
     loader: release.manifest?.loader ?? null,

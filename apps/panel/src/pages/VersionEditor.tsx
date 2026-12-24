@@ -1,7 +1,7 @@
 import { DEFAULT_MINOR_TITLE, type AdminRelease, type MissingFile, type ReleaseType } from '@mmp/schema';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router';
-import { api, errorMessage, mediaUrl } from '../api';
+import { api, errorMessage, mediaUrl, releaseZipUrl } from '../api';
 import PackSidebar from '../components/PackSidebar';
 import Shell from '../components/Shell';
 import TextEdit from '../components/TextEdit';
@@ -196,6 +196,8 @@ export default function VersionEditor() {
   const fileLabel = zip?.name ?? release?.sourceFilename ?? 'Click to Upload File';
   const major = form.releaseType === 'major';
   const hasFile = !!(release || zip);
+  // Hidden while a replacement is chosen, since the name shown is then the new file's.
+  const showDownload = !!release && !zip;
   const shift = hasFile ? 58 : 0;
   const imageUrl = pendingImageUrl ?? mediaUrl(form.image);
 
@@ -210,12 +212,28 @@ export default function VersionEditor() {
             onClick={chooseZip}
             disabled={saving}
             title={zip?.name ?? release?.sourceFilename ?? 'CurseForge export (.zip) or Modrinth pack (.mrpack)'}
-            className={`absolute left-[20px] top-[18px] flex h-[37px] w-[273px] items-center justify-center overflow-hidden rounded-[10px] px-[12px] text-[20px] font-semibold leading-none hover:brightness-110 ${
+            className={`absolute left-[20px] top-[18px] flex h-[37px] items-center justify-center overflow-hidden rounded-[10px] px-[12px] text-[20px] font-semibold leading-none hover:brightness-110 ${
+              showDownload ? 'w-[228px]' : 'w-[273px]'
+            } ${
               hasFile ? 'border-2 border-mm-accent bg-[#0e4c41]' : 'bg-mm-accent'
             }`}
           >
             <span className="truncate">{fileLabel}</span>
           </button>
+          {release && showDownload && (
+            <a
+              href={release.hasZip ? releaseZipUrl(release.id) : undefined}
+              aria-disabled={!release.hasZip}
+              download={release.sourceFilename}
+              aria-label="Download this version's file"
+              title={release.hasZip ? `Download ${release.sourceFilename}` : "This version's original zip isn't on the server. Upload it again, or import it again from the old panel."}
+              className={`absolute left-[256px] top-[18px] flex size-[37px] items-center justify-center rounded-[10px] border-2 border-mm-accent bg-[#0e4c41] ${
+                release.hasZip ? 'hover:brightness-110' : 'cursor-not-allowed opacity-40'
+              }`}
+            >
+              <img src="/ui/download-zip.svg" alt="" width={20} height={21} />
+            </a>
+          )}
           {saving && zip && (
             <div className="absolute left-[20px] top-[58px] h-[4px] w-[273px] overflow-hidden rounded-full bg-mm-chip">
               <div className="h-full bg-mm-accent transition-[width]" style={{ width: `${progress}%` }} />

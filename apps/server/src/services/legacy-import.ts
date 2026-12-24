@@ -18,6 +18,7 @@ import { ensureDevelopersGroup } from './groups';
 import type { LegacyPack, LegacyVersion } from './legacy-db';
 import { uniqueSlug } from './packs';
 import { uploadPath } from './uploads';
+import { keepZip } from './zips';
 
 /** A download that sends nothing for this long counts as a dropped connection. */
 const STALL_MS = 60_000;
@@ -47,6 +48,7 @@ const idle = (): LegacyImportStatus => ({
   needsFiles: 0,
   failed: 0,
   skipped: 0,
+  zips: 0,
   warnings: [],
 });
 
@@ -140,6 +142,7 @@ export class LegacyImporter {
       this.throwIfStopped();
       const row = findRelease(this.ctx, packId, version.name);
       if (row && row.status !== 'failed') {
+        if (lacksZip(row, version)) await this.addZip(packId, row.id, version, options.sourceUrl, `${legacy.name} ${version.name}`);
         this.current.skipped++;
         this.current.done++;
         continue;
@@ -187,6 +190,24 @@ export class LegacyImporter {
         await imports.idle();
       }
       this.finishVersion(packId, releaseId, label, version.id === legacy.currentVersionId);
+    }
+  }
+
+  /** Copies the original zip of a version that was imported before zips were kept. */
+  private async addZip(packId: string, releaseId: string, version: LegacyVersion, sourceUrl: string, label: string): Promise<void> {
+    const { db, tmpDir, config } = this.ctx;
+    const path = uploadPath(tmpDir, newId());
+    try {
+      await this.downloadZip(sourceUrl, version, path, label);
+      const slug = db.select({ slug: packs.slug }).from(packs).where(eq(packs.id, packId)).get()!.slug;
+      const sourceZip = await keepZip(config.dataDir, path, slug, version.zip);
+      db.update(releases).set({ sourceZip }).where(eq(releases.id, releaseId)).run();
+      this.current.zips++;
+    } catch (err) {
+      if (!(err instanceof MissingFileError)) throw err;
+      this.warn(`${label}: ${err.message}`);
+    } finally {
+      await rm(path, { force: true });
     }
   }
 
@@ -391,11 +412,18 @@ export function findPackByName(ctx: Pick<AppContext, 'db'>, name: string) {
 
 export function findRelease(ctx: Pick<AppContext, 'db'>, packId: string, name: string) {
   return ctx.db
-    .select({ id: releases.id, status: releases.status })
+    .select({ id: releases.id, status: releases.status, sourceFilename: releases.sourceFilename, sourceZip: releases.sourceZip })
     .from(releases)
     .where(and(eq(releases.packId, packId), eq(releases.name, name)))
     .get();
 }
+
+/** Imported from this same zip, but without keeping it. A version whose file was replaced since is left alone. */
+export const lacksZip = (release: NonNullable<ReturnType<typeof findRelease>>, version: LegacyVersion) =>
+  release.sourceZip === null &&
+  (release.status === 'ready' || release.status === 'needs_files') &&
+  version.zip !== '' &&
+  release.sourceFilename === version.zip;
 
 /** v4 version ids are the time they were made, in milliseconds. */
 function createdAt(version: LegacyVersion): string {

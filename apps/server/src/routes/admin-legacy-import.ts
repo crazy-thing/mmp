@@ -5,7 +5,7 @@ import { badRequest, conflict } from '../lib/errors';
 import { parse } from '../lib/validate';
 import { requireAdmin } from '../services/auth';
 import { readLegacyDatabase } from '../services/legacy-db';
-import { LegacyImporter, findPackByName, findRelease, normalizeSourceUrl } from '../services/legacy-import';
+import { LegacyImporter, findPackByName, findRelease, lacksZip, normalizeSourceUrl } from '../services/legacy-import';
 import { discardUpload, getCompletedUpload, uploadPath } from '../services/uploads';
 
 /** Brings packs over from a v4 panel: upload its database, choose what to import, then watch it run. */
@@ -43,7 +43,12 @@ export async function adminLegacyImportRoutes(app: FastifyInstance, ctx: AppCont
           const release = existing && findRelease(ctx, existing.id, v.name);
           return !release || release.status === 'failed';
         });
+        const zips = pack.versions.filter((v) => {
+          const release = existing && findRelease(ctx, existing.id, v.name);
+          return release && lacksZip(release, v);
+        });
         const pendingCurrent = pending.filter((v) => v === current);
+        const zipsCurrent = zips.filter((v) => v === current);
         const size = (list: typeof pending) => list.reduce((sum, v) => sum + v.size, 0);
         return {
           id: pack.id,
@@ -53,9 +58,11 @@ export async function adminLegacyImportRoutes(app: FastifyInstance, ctx: AppCont
           currentVersion: current?.name ?? null,
           exists: !!existing,
           newVersions: pending.length,
-          newBytes: size(pending),
+          newBytes: size([...pending, ...zips]),
           newCurrent: pendingCurrent.length,
-          newCurrentBytes: size(pendingCurrent),
+          newCurrentBytes: size([...pendingCurrent, ...zipsCurrent]),
+          newZips: zips.length,
+          newCurrentZips: zipsCurrent.length,
         };
       }),
     };
