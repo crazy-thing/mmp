@@ -2,20 +2,12 @@ import type { FastifyInstance } from 'fastify';
 import { groupMemberBodySchema, type GroupMember } from '@mmp/schema';
 import { and, asc, eq } from 'drizzle-orm';
 import type { AppContext } from '../context';
-import type { Db } from '../db';
-import { groupMembers, groups } from '../db/schema';
+import { groupMembers } from '../db/schema';
 import { HttpError, badRequest, notFound } from '../lib/errors';
-import { newId, nowIso } from '../lib/ids';
+import { nowIso } from '../lib/ids';
 import { parse } from '../lib/validate';
-import { DEVELOPERS_GROUP, requireAdmin } from '../services/auth';
-
-export function ensureDevelopersGroup(db: Db): string {
-  const existing = db.select().from(groups).where(eq(groups.name, DEVELOPERS_GROUP)).get();
-  if (existing) return existing.id;
-  const id = newId();
-  db.insert(groups).values({ id, name: DEVELOPERS_GROUP, createdAt: nowIso() }).run();
-  return id;
-}
+import { requireAdmin } from '../services/auth';
+import { ensureDevelopersGroup } from '../services/groups';
 
 /** The panel's "DEV Access" page. Members are stored by UUID so renames don't drop access. */
 export async function adminGroupRoutes(app: FastifyInstance, ctx: AppContext) {

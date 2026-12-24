@@ -16,6 +16,7 @@ import type { AppContext } from './context';
 import { HttpError } from './lib/errors';
 import { adminAuthRoutes } from './routes/admin-auth';
 import { adminGroupRoutes } from './routes/admin-groups';
+import { adminLegacyImportRoutes } from './routes/admin-legacy-import';
 import { adminPackRoutes } from './routes/admin-packs';
 import { adminSettingsRoutes } from './routes/admin-settings';
 import { adminSystemRoutes } from './routes/admin-system';
@@ -77,6 +78,7 @@ export async function buildApp(
       await api.register((i) => adminAuthRoutes(i, ctx));
       await api.register((i) => adminPackRoutes(i, ctx));
       await api.register((i) => adminUploadRoutes(i, ctx));
+      await api.register((i) => adminLegacyImportRoutes(i, ctx));
       await api.register((i) => adminGroupRoutes(i, ctx));
       await api.register((i) => adminSettingsRoutes(i, ctx));
       await api.register((i) => adminReportRoutes(i, ctx));

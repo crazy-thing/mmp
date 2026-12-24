@@ -3,6 +3,7 @@ import { Settings as SettingsIcon } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { api, errorMessage } from '../api';
 import { useAuth } from '../auth';
+import LegacyImport from '../components/LegacyImport';
 import ServerStatus from '../components/ServerStatus';
 import Shell, { setPanelAddress } from '../components/Shell';
 import { notify } from '../components/Toast';
@@ -179,6 +180,10 @@ export default function Settings() {
                   />
                 </Field>
               </div>
+            </Section>
+
+            <Section title="Import From the Old Panel" className="col-span-2">
+              <LegacyImport hasCurseforgeApiKey={current.hasCurseforgeApiKey} />
             </Section>
 
             <Section title="Website Screenshots" className="col-span-2">

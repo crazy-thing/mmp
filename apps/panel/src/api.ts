@@ -6,6 +6,9 @@ import type {
   ApiError,
   ChannelName,
   GroupMember,
+  LegacyImportBody,
+  LegacyImportStatus,
+  LegacyPreview,
   Media,
   ReportDetail,
   ReportSummary,
@@ -136,6 +139,11 @@ export const api = {
 
   getSettings: () => get<AdminSettings>('/admin/settings'),
   updateSettings: (body: SettingsBody) => patch<AdminSettings>('/admin/settings', body),
+
+  previewLegacyImport: (uploadId: string) => post<LegacyPreview>('/admin/legacy-import/preview', { uploadId }),
+  startLegacyImport: (body: LegacyImportBody) => post<LegacyImportStatus>('/admin/legacy-import', body),
+  legacyImportStatus: () => get<LegacyImportStatus>('/admin/legacy-import'),
+  stopLegacyImport: () => post<LegacyImportStatus>('/admin/legacy-import/stop'),
 
   health: () => get<ServerHealth>('/admin/system/health'),
   updateStatus: (refresh = false) => get<UpdateStatus>(`/admin/system/update${refresh ? '?refresh=1' : ''}`),

@@ -7,27 +7,13 @@ import type { AppContext } from '../context';
 import { media, packs } from '../db/schema';
 import { HttpError, badRequest, notFound } from '../lib/errors';
 import { newId, nowIso } from '../lib/ids';
+import { MAX_IMAGE_BYTES, sniffImageType } from '../lib/images';
 import { parse } from '../lib/validate';
 import { canSeePack } from '../services/access';
 import { getPlayer, requireAdmin } from '../services/auth';
 import { recordBlob } from '../services/blobs';
 import { collectGarbage } from '../services/gc';
 import { mediaUrl } from '../services/dto';
-
-const MAX_IMAGE_BYTES = 25 * 1024 * 1024;
-
-/** Only raster formats. SVG is refused because it can carry scripts. */
-export function sniffImageType(head: Buffer): string | null {
-  if (head.length >= 8 && head.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) {
-    return 'image/png';
-  }
-  if (head.length >= 3 && head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff) return 'image/jpeg';
-  if (head.length >= 6 && /^GIF8[79]a$/.test(head.subarray(0, 6).toString('latin1'))) return 'image/gif';
-  if (head.length >= 12 && head.subarray(0, 4).toString('latin1') === 'RIFF' && head.subarray(8, 12).toString('latin1') === 'WEBP') {
-    return 'image/webp';
-  }
-  return null;
-}
 
 async function readLimited(stream: Readable, max: number): Promise<Buffer> {
   const chunks: Buffer[] = [];

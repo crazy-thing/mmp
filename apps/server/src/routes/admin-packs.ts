@@ -18,13 +18,14 @@ import { z } from 'zod';
 import type { AppContext } from '../context';
 import { channels, media, packs, releases, uploads } from '../db/schema';
 import { badRequest, conflict, notFound } from '../lib/errors';
-import { newId, nowIso, slugify } from '../lib/ids';
+import { newId, nowIso } from '../lib/ids';
 import { sanitizeChangelog } from '../lib/sanitize';
 import { parse } from '../lib/validate';
 import { requireAdmin } from '../services/auth';
 import { recordBlob } from '../services/blobs';
 import { toAdminPack, toAdminRelease } from '../services/dto';
 import { collectGarbage } from '../services/gc';
+import { uniqueSlug } from '../services/packs';
 import { discardUpload, getCompletedUpload, uploadPath } from '../services/uploads';
 
 export async function adminPackRoutes(app: FastifyInstance, ctx: AppContext) {
@@ -62,14 +63,6 @@ export async function adminPackRoutes(app: FastifyInstance, ctx: AppContext) {
     if (shas.some((s) => !found.has(s))) throw badRequest('Upload the image before saving the pack');
   };
 
-  const uniqueSlug = (name: string) => {
-    const base = slugify(name);
-    for (let n = 1; ; n++) {
-      const slug = n === 1 ? base : `${base}-${n}`;
-      if (!db.select({ id: packs.id }).from(packs).where(eq(packs.slug, slug)).get()) return slug;
-    }
-  };
-
   // ---------- packs ----------
 
   app.get('/admin/packs', async (): Promise<AdminPack[]> => {
@@ -91,7 +84,7 @@ export async function adminPackRoutes(app: FastifyInstance, ctx: AppContext) {
       tx.insert(packs)
         .values({
           id,
-          slug: uniqueSlug(body.name),
+          slug: uniqueSlug(tx, body.name),
           name: body.name,
           status: body.status,
           thumbnail: body.thumbnail,

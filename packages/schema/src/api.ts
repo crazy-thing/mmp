@@ -256,6 +256,54 @@ export const resolveMissingBodySchema = z.object({
   uploadId: z.string().min(1),
 });
 
+/** One pack found in a v4 panel's database. */
+export interface LegacyPackPreview {
+  id: string;
+  name: string;
+  status: PackStatus;
+  versions: number;
+  currentVersion: string | null;
+  /** A pack with this name is already here, so only versions it lacks are added. */
+  exists: boolean;
+  /** Versions still to import and their size, leaving out the ones already here. */
+  newVersions: number;
+  newBytes: number;
+  /** The same for the current version alone. */
+  newCurrent: number;
+  newCurrentBytes: number;
+}
+
+export interface LegacyPreview {
+  packs: LegacyPackPreview[];
+  usernames: number;
+}
+
+export const legacyPreviewBodySchema = z.object({ uploadId: z.string().min(1) });
+
+export const legacyImportBodySchema = z.object({
+  uploadId: z.string().min(1),
+  /** The old server's address. Its images and zips are downloaded from `<sourceUrl>/uploads`. */
+  sourceUrl: z.url({ protocol: /^https?$/, error: 'Enter the old server\'s address, starting with http:// or https://' }),
+  packIds: z.array(z.string()).min(1, 'Choose at least one modpack'),
+  currentOnly: z.boolean().default(false),
+  usernames: z.boolean().default(false),
+});
+export type LegacyImportBody = z.input<typeof legacyImportBodySchema>;
+
+export interface LegacyImportStatus {
+  state: 'idle' | 'running' | 'finished' | 'stopped' | 'failed';
+  message: string;
+  /** Versions handled so far, out of `total`. */
+  done: number;
+  total: number;
+  ready: number;
+  needsFiles: number;
+  failed: number;
+  /** Already on this server. */
+  skipped: number;
+  warnings: string[];
+}
+
 export const channelBodySchema = z.object({ releaseId: z.string().nullable() });
 
 export const uploadCreateBodySchema = z.object({

@@ -3,7 +3,7 @@ import { buildApp } from './app';
 import { loadConfig } from './config';
 import { openDatabase } from './db';
 import { createMojangClient } from './lib/mojang';
-import { ensureDevelopersGroup } from './routes/admin-groups';
+import { ensureDevelopersGroup } from './services/groups';
 import { collectGarbage } from './services/gc';
 import { SettingsService } from './services/settings';
 import { needsSetup, publishSetupCode } from './services/setup';

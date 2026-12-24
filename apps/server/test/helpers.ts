@@ -6,7 +6,7 @@ import { buildApp } from '../src/app';
 import type { AppContext } from '../src/context';
 import { openDatabase } from '../src/db';
 import type { MojangClient, MojangProfile } from '../src/lib/mojang';
-import { ensureDevelopersGroup } from '../src/routes/admin-groups';
+import { ensureDevelopersGroup } from '../src/services/groups';
 import { SettingsService } from '../src/services/settings';
 import { createLocalBlobStore } from '../src/storage/blob-store';
 
