@@ -30,7 +30,7 @@ Everything day to day (community name, CurseForge key, public URL, admin passwor
 |---|---|---|
 | `PORT` | `8080` | Listen port |
 | `HOST` | `0.0.0.0` | Listen address |
-| `DATA_DIR` | `./data` (`/data` in Docker) | Database (`mmp.db`), stored files (`blobs/`), the original pack zips (`zips/`, one folder per modpack) and temporary uploads (`tmp/`). Back up this folder |
+| `DATA_DIR` | `./data` (`/data` in Docker) | Database (`mmp.db`), stored files (`blobs/`) and temporary uploads (`tmp/`). Back up this folder |
 | `SECURE_COOKIES` | `false` | Set `true` when served over HTTPS |
 | `TRUST_PROXY` | `false` | Set `true` behind a reverse proxy, so rate limits see real client addresses |
 | `PANEL_DIR` | `apps/panel/dist` | The built panel to serve. An empty string turns it off |

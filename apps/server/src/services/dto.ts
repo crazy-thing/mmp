@@ -30,7 +30,8 @@ export function toAdminPack(pack: PackRow, channelRows: ChannelRow[]): AdminPack
   };
 }
 
-export function toAdminRelease(release: ReleaseRow, channelRows: ChannelRow[]): AdminRelease {
+/** `hasSource`: the release has a row in release_sources. */
+export function toAdminRelease(release: ReleaseRow, channelRows: ChannelRow[], hasSource: boolean): AdminRelease {
   return {
     id: release.id,
     packId: release.packId,
@@ -46,8 +47,8 @@ export function toAdminRelease(release: ReleaseRow, channelRows: ChannelRow[]): 
     importMessage: release.importMessage,
     error: release.error,
     sourceFilename: release.sourceFilename,
-    // A failed replacement still has the previous zip on disk, but it no longer matches the file name.
-    hasZip: release.sourceZip !== null && (release.status === 'ready' || release.status === 'needs_files'),
+    // After a failed replacement the previous zip is still known, but it no longer matches the file name.
+    hasZip: (hasSource || release.sourceZip !== null) && (release.status === 'ready' || release.status === 'needs_files'),
     sourceFormat: release.sourceFormat,
     minecraft: release.manifest?.minecraft ?? null,
     loader: release.manifest?.loader ?? null,

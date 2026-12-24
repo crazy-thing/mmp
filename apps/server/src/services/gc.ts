@@ -1,4 +1,4 @@
-import { and, inArray, lt, notInArray } from 'drizzle-orm';
+import { and, inArray, lt, notInArray, sql } from 'drizzle-orm';
 import type { Db } from '../db';
 import { blobs, media, packs, releases } from '../db/schema';
 import type { BlobStore } from '../storage/blob-store';
@@ -32,6 +32,13 @@ export async function collectGarbage(db: Db, store: BlobStore, settings: Setting
     for (const file of release.manifest?.files ?? []) {
       if (file.source.type === 'blob' && file.hashes.sha256) referenced.add(file.hashes.sha256);
     }
+  }
+
+  // Read in SQL, since the listings of many versions together are large.
+  for (const { sha256 } of db.all<{ sha256: string }>(
+    sql`select distinct json_extract(value, '$[1]') as sha256 from release_sources, json_each(release_sources.files)`,
+  )) {
+    referenced.add(sha256);
   }
 
   // Imports write blobs before the release row references them, so young blobs are left alone.

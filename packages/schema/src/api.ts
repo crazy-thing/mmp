@@ -208,7 +208,7 @@ export interface AdminRelease {
   importMessage: string;
   error: string | null;
   sourceFilename: string;
-  /** The original zip is kept on the server and can be downloaded. */
+  /** The original zip can be downloaded. */
   hasZip: boolean;
   sourceFormat: 'curseforge' | 'modrinth' | null;
   minecraft: string | null;
@@ -276,7 +276,7 @@ export interface LegacyPackPreview {
   /** The same for the current version alone. */
   newCurrent: number;
   newCurrentBytes: number;
-  /** Versions already here whose original zip isn't kept yet, so only the zip is copied. Counted in the bytes above. */
+  /** Versions already here whose original zip can't be downloaded yet, so only that is added. Counted in the bytes above. */
   newZips: number;
   newCurrentZips: number;
 }

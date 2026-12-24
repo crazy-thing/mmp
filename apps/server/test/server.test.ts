@@ -1,11 +1,15 @@
-import { readFile, readdir } from 'node:fs/promises';
+import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import type { Readable } from 'node:stream';
+import { ZipReader } from '@mmp/importers';
 import type { AdminPack, AdminRelease, LauncherConfig, Manifest, PlayerSession, PublicPack } from '@mmp/schema';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
-import { blobs, media, releases } from '../src/db/schema';
+import { blobs, media, releaseSources, releases } from '../src/db/schema';
 import { collectGarbage } from '../src/services/gc';
 import { currentSetupCode } from '../src/services/setup';
+import { convertKeptZips } from '../src/services/source-zip';
+import yazl from 'yazl';
 import { curseforgeManifest, fakeCurseForge, sha1, sha256, writeZip } from '../../../packages/importers/test/fixtures';
 import { PNG, createTestServer, sessionCookie, uploadFile, type TestServer } from './helpers';
 
@@ -646,7 +650,20 @@ describe('reports', () => {
 });
 
 describe('original zips and pack order', () => {
-  const zipsIn = (slug: string) => readdir(join(server.dir, 'zips', slug)).catch(() => null);
+  const zipsFolder = () => readdir(join(server.dir, 'zips')).catch(() => null);
+  /** Every entry of a zip with its contents, in order. */
+  const contents = async (data: Buffer) => {
+    const path = join(server.dir, `check-${Math.random()}.zip`);
+    await writeFile(path, data);
+    const zip = await ZipReader.open(path);
+    try {
+      const all: [string, string][] = [];
+      for (const e of zip.entries) all.push([e.fileName, e.fileName.endsWith('/') ? '' : await zip.readText(e)]);
+      return all;
+    } finally {
+      zip.close();
+    }
+  };
   const download = (id: string, headers: Record<string, string> = { cookie }) =>
     server.app.inject({ url: `/api/v1/admin/releases/${id}/zip`, headers });
   const addRelease = async (pack: AdminPack, filename: string, data: Buffer, reimport?: string): Promise<AdminRelease> => {
@@ -662,36 +679,83 @@ describe('original zips and pack order', () => {
     return (await server.app.inject({ url: `/api/v1/admin/releases/${res.json().id}`, headers: { cookie } })).json();
   };
 
-  it('keeps the original zip, serves it to admins only, and cleans up after itself', async () => {
+  /** With things the import itself skips: an empty folder, and files outside overrides. */
+  const packZip = async (config: string): Promise<Buffer> => {
+    const zip = new yazl.ZipFile();
+    const index = { formatVersion: 1, game: 'minecraft', versionId: '1', name: 'T', files: [], dependencies: { minecraft: '1.21.1' } };
+    zip.addBuffer(Buffer.from('<ul></ul>'), 'modlist.html');
+    zip.addEmptyDirectory('overrides/saves/');
+    zip.addBuffer(Buffer.from(JSON.stringify(index)), 'modrinth.index.json');
+    zip.addBuffer(Buffer.from(config), 'overrides/config/é.txt');
+    zip.addBuffer(Buffer.from('shared'), 'overrides/shared.png');
+    zip.addBuffer(Buffer.alloc(0), 'overrides/empty.txt');
+    zip.end();
+    return Buffer.concat(await (zip.outputStream as Readable).toArray());
+  };
+
+  it('rebuilds the original zip on download without storing it', async () => {
     cookie = await setup();
     const pack = await createPack();
-    const file = join(server.dir, 'a.mrpack');
-    await modrinthPack(file, { 'config/a.txt': 'a' });
-    const zip = await readFile(file);
-
+    const zip = await packZip('a');
     const first = await addRelease(pack, 'Pack "é" 1.zip', zip);
     const second = await addRelease(pack, 'Pack "é" 1.zip', zip);
     expect(first.hasZip).toBe(true);
-    expect((await zipsIn(pack.slug))!.sort()).toEqual(['Pack _é_ 1 (2).zip', 'Pack _é_ 1.zip']);
+    expect(await zipsFolder()).toBeNull();
 
     const res = await download(first.id);
     expect(res.statusCode).toBe(200);
-    expect(res.rawPayload.equals(zip)).toBe(true);
+    expect(await contents(res.rawPayload)).toEqual(await contents(zip));
+    expect(await contents(zip)).toHaveLength(6);
     expect(res.headers['content-disposition']).toBe(`attachment; filename="Pack ___ 1.zip"; filename*=UTF-8''Pack%20%22%C3%A9%22%201.zip`);
     expect((await download(first.id, {})).statusCode).toBe(401);
 
-    // Replacing the file replaces the kept zip; a broken one is never offered.
-    await modrinthPack(file, { 'config/a.txt': 'b' });
-    const next = await readFile(file);
-    await addRelease(pack, '../../evil.zip', next, first.id);
-    expect((await download(first.id)).rawPayload.equals(next)).toBe(true);
-    expect((await zipsIn(pack.slug))!.sort()).toEqual(['Pack _é_ 1 (2).zip', '_.._evil.zip']);
+    // Another file replaces it; a broken one is never offered.
+    const next = await packZip('b');
+    await addRelease(pack, 'next.zip', next, first.id);
+    expect(await contents((await download(first.id)).rawPayload)).toEqual(await contents(next));
     expect(await addRelease(pack, 'bad.zip', Buffer.from('nope'))).toMatchObject({ status: 'failed', hasZip: false });
 
+    // Cleaning up keeps files only the zip has, until no version needs them.
+    const { db, blobs: store, settings } = server.ctx;
+    const modlist = sha256('<ul></ul>');
+    db.update(blobs).set({ createdAt: '2020-01-01T00:00:00.000Z' }).run();
+    await collectGarbage(db, store, settings);
+    expect(await contents((await download(second.id)).rawPayload)).toEqual(await contents(zip));
     await server.app.inject({ method: 'DELETE', url: `/api/v1/admin/releases/${second.id}`, headers: { cookie } });
-    expect(await zipsIn(pack.slug)).toEqual(['_.._evil.zip']);
+    expect(await store.exists(modlist)).toBe(true);
+    await server.app.inject({ method: 'DELETE', url: `/api/v1/admin/releases/${first.id}`, headers: { cookie } });
+    expect(await store.exists(modlist)).toBe(false);
+  });
+
+  it('explains when a stored file is gone instead of sending a broken zip', async () => {
+    cookie = await setup();
+    const release = await addRelease(await createPack(), 'a.zip', await packZip('a'));
+    await server.ctx.blobs.delete(sha256('shared'));
+    expect((await download(release.id)).statusCode).toBe(409);
+  });
+
+  it('converts the zips alpha.4 kept as files', async () => {
+    cookie = await setup();
+    const pack = await createPack();
+    const zip = await packZip('a');
+    const [good, bad] = [await addRelease(pack, 'a.zip', zip), await addRelease(pack, 'b.zip', zip)];
+    const { db } = server.ctx;
+    const kept = join(server.dir, 'zips', pack.slug);
+    await mkdir(kept, { recursive: true });
+    await writeFile(join(kept, 'a.zip'), zip);
+    await writeFile(join(kept, 'b.zip'), 'damaged');
+    db.delete(releaseSources).run();
+    db.update(releases).set({ sourceZip: `${pack.slug}/a.zip` }).where(eq(releases.id, good.id)).run();
+    db.update(releases).set({ sourceZip: `${pack.slug}/b.zip` }).where(eq(releases.id, bad.id)).run();
+    expect((await download(good.id)).rawPayload.equals(zip)).toBe(true);
+
+    expect(await convertKeptZips({ ...server.ctx, log: server.app.log })).toBe(1);
+    // Only the one that was rebuilt correctly is deleted.
+    expect(await readdir(kept)).toEqual(['b.zip']);
+    expect(await contents((await download(good.id)).rawPayload)).toEqual(await contents(zip));
+    expect((await download(bad.id)).rawPayload.toString()).toBe('damaged');
     await server.app.inject({ method: 'DELETE', url: `/api/v1/admin/packs/${pack.id}`, headers: { cookie } });
-    expect(await zipsIn(pack.slug)).toBeNull();
+    expect(await zipsFolder()).toEqual([]);
   });
 
   it('reorders packs here and in the launcher, and adds new ones at the end', async () => {

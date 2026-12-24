@@ -18,7 +18,7 @@ import {
 import { and, asc, eq, inArray, max } from 'drizzle-orm';
 import { z } from 'zod';
 import type { AppContext } from '../context';
-import { channels, media, packs, releases, uploads } from '../db/schema';
+import { channels, media, packs, releaseSources, releases, uploads } from '../db/schema';
 import { badRequest, conflict, notFound } from '../lib/errors';
 import { newId, nowIso } from '../lib/ids';
 import { sanitizeChangelog } from '../lib/sanitize';
@@ -28,6 +28,7 @@ import { recordBlob } from '../services/blobs';
 import { toAdminPack, toAdminRelease } from '../services/dto';
 import { collectGarbage } from '../services/gc';
 import { uniqueSlug } from '../services/packs';
+import { buildZip } from '../services/source-zip';
 import { discardUpload, getCompletedUpload, uploadPath } from '../services/uploads';
 import { removeZip, zipPath, zipSize } from '../services/zips';
 
@@ -49,12 +50,18 @@ export async function adminPackRoutes(app: FastifyInstance, ctx: AppContext) {
     return release;
   };
 
+  const withSource = () => new Set(db.select({ id: releaseSources.releaseId }).from(releaseSources).all().map((r) => r.id));
+
   const packDto = (id: string): AdminPack =>
     toAdminPack(getPack(id), db.select().from(channels).where(eq(channels.packId, id)).all());
 
   const releaseDto = (id: string): AdminRelease => {
     const release = getRelease(id);
-    return toAdminRelease(release, db.select().from(channels).where(eq(channels.packId, release.packId)).all());
+    return toAdminRelease(
+      release,
+      db.select().from(channels).where(eq(channels.packId, release.packId)).all(),
+      withSource().has(release.id),
+    );
   };
 
   const assertImagesExist = (body: PackBody) => {
@@ -175,7 +182,8 @@ export async function adminPackRoutes(app: FastifyInstance, ctx: AppContext) {
     const pack = getPack(request.params.id);
     const channelRows = db.select().from(channels).where(eq(channels.packId, pack.id)).all();
     const rows = db.select().from(releases).where(eq(releases.packId, pack.id)).all();
-    return sortByVersionDesc(rows).map((r) => toAdminRelease(r, channelRows));
+    const sources = withSource();
+    return sortByVersionDesc(rows).map((r) => toAdminRelease(r, channelRows, sources.has(r.id)));
   });
 
   app.post<{ Params: { id: string } }>('/admin/packs/:id/releases', async (request) => {
@@ -234,21 +242,26 @@ export async function adminPackRoutes(app: FastifyInstance, ctx: AppContext) {
     return { ok: true };
   });
 
-  /** The zip exactly as it was uploaded or imported. */
+  /** A zip with the same contents as the one that was uploaded or imported. */
   app.get<{ Params: { id: string } }>('/admin/releases/:id/zip', async (request, reply) => {
     const release = getRelease(request.params.id);
-    const size = release.sourceZip ? await zipSize(ctx.config.dataDir, release.sourceZip) : null;
-    if (!release.sourceZip || size === null) throw notFound('Zip file');
+    const source = db.select().from(releaseSources).where(eq(releaseSources.releaseId, release.id)).get();
+    const size = !source && release.sourceZip ? await zipSize(ctx.config.dataDir, release.sourceZip) : null;
+    if (!source && size === null) throw notFound('Zip file');
+    // Checked first, because a download that has started can only be cut off, not explained.
+    for (const sha256 of new Set(source?.files.map(([, sha]) => sha).filter(Boolean))) {
+      if (!(await blobs.exists(sha256))) throw conflict("This zip can't be rebuilt because some of its files are missing from the server");
+    }
     const name = release.sourceFilename;
     const ascii = name.replace(/[^\x20-\x7e]|["\\]/g, '_');
     // Going through a Buffer replaces broken characters, which encodeURIComponent would throw on.
     const encoded = encodeURIComponent(Buffer.from(name).toString()).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
+    if (size !== null) reply.header('content-length', size);
     return reply
       .header('content-type', 'application/zip')
-      .header('content-length', size)
       .header('content-disposition', `attachment; filename="${ascii}"; filename*=UTF-8''${encoded}`)
       .header('cache-control', 'private, no-store')
-      .send(createReadStream(zipPath(ctx.config.dataDir, release.sourceZip)));
+      .send(source ? buildZip(blobs, source.files, new Date(release.createdAt)) : createReadStream(zipPath(ctx.config.dataDir, release.sourceZip!)));
   });
 
   /** Replaces a release's files. Only allowed while it isn't the pack's Current version. */

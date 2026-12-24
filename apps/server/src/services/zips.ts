@@ -2,9 +2,8 @@ import { mkdir, readdir, rename, rm, rmdir, stat } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
 /**
- * The original pack zips, kept so they can be downloaded again. Unlike blobs they are ordinary files
- * with their real names, `zips/<pack>/<file name>`, so whoever runs the server can find them too.
- * A release remembers its path relative to that folder.
+ * Original pack zips kept as ordinary files, `zips/<pack>/<file name>`. Zips are normally rebuilt from
+ * their contents (see source-zip.ts), so this only holds the ones that can't be.
  */
 export const zipPath = (dataDir: string, relative: string) => join(dataDir, 'zips', relative);
 

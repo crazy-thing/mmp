@@ -88,7 +88,7 @@ export const releases = sqliteTable(
     importMessage: text('import_message').notNull().default(''),
     error: text('error'),
     sourceFilename: text('source_filename').notNull(),
-    /** Where the original zip is kept, relative to the zips folder. Null for versions added before zips were kept. */
+    /** Where the original zip is kept as a file, relative to the zips folder. Only for the rare zip that can't be rebuilt. */
     sourceZip: text('source_zip'),
     sourceFormat: text('source_format').$type<'curseforge' | 'modrinth'>(),
     /** Files list and loader info. Pack/release names are filled in when served. */
@@ -101,6 +101,17 @@ export const releases = sqliteTable(
   },
   (t) => [index('releases_pack_idx').on(t.packId)],
 );
+
+/** One entry of an original zip: path, sha256 and size. Folders end in "/" and have no sha256. */
+export type SourceFile = [path: string, sha256: string, size: number];
+
+/** What was in the zip a release was imported from, so it can be rebuilt. Apart from releases because it's large. */
+export const releaseSources = sqliteTable('release_sources', {
+  releaseId: text('release_id')
+    .primaryKey()
+    .references(() => releases.id, { onDelete: 'cascade' }),
+  files: text('files', { mode: 'json' }).$type<SourceFile[]>().notNull(),
+});
 
 export const channels = sqliteTable(
   'channels',

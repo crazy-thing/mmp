@@ -7,6 +7,7 @@ import { ensureDevelopersGroup } from './services/groups';
 import { collectGarbage } from './services/gc';
 import { SettingsService } from './services/settings';
 import { needsSetup, publishSetupCode } from './services/setup';
+import { convertKeptZips } from './services/source-zip';
 import { pruneStaleUploads } from './services/uploads';
 import { createLocalBlobStore } from './storage/blob-store';
 
@@ -42,6 +43,10 @@ for (const signal of ['SIGINT', 'SIGTERM'] as const) {
 
 await app.listen({ host: config.host, port: config.port });
 app.log.info(`MMP server ${config.version}. Data directory: ${config.dataDir}`);
+
+convertKeptZips({ ...ctx, log: app.log })
+  .then((converted) => converted > 0 && app.log.info({ converted }, 'original zips are now rebuilt on download'))
+  .catch((err: unknown) => app.log.error({ err }, 'converting the original zips failed'));
 
 if (needsSetup(db)) {
   const code = await publishSetupCode(settings, config.dataDir);

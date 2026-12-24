@@ -3,12 +3,12 @@ import { ImportError, importPackZip } from '@mmp/importers';
 import { eq } from 'drizzle-orm';
 import type { Config } from '../config';
 import type { Db } from '../db';
-import { packs, releases } from '../db/schema';
+import { releases } from '../db/schema';
 import type { BlobStore } from '../storage/blob-store';
 import { recordBlob } from './blobs';
 import type { SettingsService } from './settings';
+import { rememberSource } from './source-zip';
 import { discardUpload, uploadPath } from './uploads';
-import { keepZip, removeZip } from './zips';
 
 const PROGRESS_WRITE_INTERVAL_MS = 500;
 
@@ -89,10 +89,10 @@ export class ImportQueue {
         },
       });
 
-      const sourceZip = await this.keepOriginal(releaseId, uploadPath(tmpDir, uploadId));
+      setProgress(0.99, 'Saving the original files');
+      await rememberSource(this.deps, releaseId, uploadPath(tmpDir, uploadId));
       db.update(releases)
         .set({
-          sourceZip,
           status: result.missing.length > 0 ? 'needs_files' : 'ready',
           sourceFormat: result.format,
           manifest: { minecraft: result.minecraft, loader: result.loader, files: result.files },
@@ -115,25 +115,6 @@ export class ImportQueue {
         .run();
     } finally {
       await discardUpload(db, tmpDir, uploadId);
-    }
-  }
-
-  /** Keeps the imported zip for downloading later. The import still counts if that fails. */
-  private async keepOriginal(releaseId: string, path: string): Promise<string | null> {
-    const { db, config, log } = this.deps;
-    const release = db
-      .select({ slug: packs.slug, filename: releases.sourceFilename, previous: releases.sourceZip })
-      .from(releases)
-      .innerJoin(packs, eq(packs.id, releases.packId))
-      .where(eq(releases.id, releaseId))
-      .get();
-    if (!release) return null;
-    try {
-      await removeZip(config.dataDir, release.previous);
-      return await keepZip(config.dataDir, path, release.slug, release.filename);
-    } catch (err) {
-      log.error({ err, releaseId }, 'could not keep the original zip');
-      return null;
     }
   }
 }
