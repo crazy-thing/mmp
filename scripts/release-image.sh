@@ -36,7 +36,7 @@ registry_user() {
   [[ "$registry" == docker.io ]] && key="https://index.docker.io/v1/"
   store="$(node -p "try { require(require('os').homedir() + '/.docker/config.json').credsStore || '' } catch { '' }" 2>/dev/null)"
   if [[ -n "$store" ]] && command -v "docker-credential-$store" >/dev/null; then
-    "docker-credential-$store" list 2>/dev/null | KEY="$key" node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{try{const m=JSON.parse(s);process.stdout.write(m[process.env.KEY]||'')}catch{}})"
+    "docker-credential-$store" list 2>/dev/null | KEY="$key" node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{try{const m=JSON.parse(s);process.stdout.write(m[process.env.KEY]||m['https://'+process.env.KEY]||'')}catch{}})"
   else
     KEY="$key" node -e "try{const a=require(require('os').homedir()+'/.docker/config.json').auths||{};if(a[process.env.KEY])process.stdout.write('(logged in)')}catch{}"
   fi
