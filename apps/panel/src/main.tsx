@@ -8,6 +8,7 @@ import './index.css';
 import { PacksProvider } from './packs';
 import Access from './pages/Access';
 import Dashboard from './pages/Dashboard';
+import Invite from './pages/Invite';
 import Launcher from './pages/Launcher';
 import Login from './pages/Login';
 import PackEditor from './pages/PackEditor';
@@ -34,6 +35,7 @@ createRoot(document.getElementById('root')!).render(
           <Routes>
             <Route path="/login" element={<Login />} />
             <Route path="/setup" element={<Setup />} />
+            <Route path="/invite" element={<Invite />} />
             <Route element={<AdminLayout />}>
               <Route path="/" element={<Dashboard />} />
               <Route path="/packs/new" element={<PackEditor isNew />} />

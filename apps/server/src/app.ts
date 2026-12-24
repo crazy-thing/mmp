@@ -14,6 +14,7 @@ type ContentTypeParser = (
 import { API_VERSION, API_VERSION_HEADER, type ApiError } from '@mmp/schema';
 import type { AppContext } from './context';
 import { HttpError } from './lib/errors';
+import { adminAdminRoutes } from './routes/admin-admins';
 import { adminAuthRoutes } from './routes/admin-auth';
 import { adminGroupRoutes } from './routes/admin-groups';
 import { adminLegacyImportRoutes } from './routes/admin-legacy-import';
@@ -76,6 +77,7 @@ export async function buildApp(
       await api.register((i) => publicRoutes(i, ctx));
       await api.register((i) => reportRoutes(i, ctx));
       await api.register((i) => adminAuthRoutes(i, ctx));
+      await api.register((i) => adminAdminRoutes(i, ctx));
       await api.register((i) => adminPackRoutes(i, ctx));
       await api.register((i) => adminUploadRoutes(i, ctx));
       await api.register((i) => adminLegacyImportRoutes(i, ctx));

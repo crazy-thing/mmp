@@ -2,10 +2,10 @@ import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Readable } from 'node:stream';
 import { ZipReader } from '@mmp/importers';
-import type { AdminPack, AdminRelease, LauncherConfig, Manifest, PlayerSession, PublicPack } from '@mmp/schema';
+import type { AdminInviteLink, AdminList, AdminPack, AdminRelease, LauncherConfig, Manifest, PlayerSession, PublicPack } from '@mmp/schema';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
-import { blobs, media, releaseSources, releases } from '../src/db/schema';
+import { adminInvites, blobs, media, releaseSources, releases } from '../src/db/schema';
 import { collectGarbage } from '../src/services/gc';
 import { currentSetupCode } from '../src/services/setup';
 import { convertKeptZips } from '../src/services/source-zip';
@@ -153,6 +153,85 @@ describe('admin auth', () => {
       payload: Buffer.from('x'),
     });
     expect(res.statusCode).toBe(401);
+  });
+});
+
+describe('more admins', () => {
+  const call = (method: 'GET' | 'POST' | 'DELETE', path: string, as: string, payload?: object) =>
+    server.app.inject({ method, url: `/api/v1/admin/${path}`, headers: as ? { cookie: as } : {}, ...(payload && { payload }) });
+  const invite = async (username: string): Promise<AdminInviteLink> => {
+    const res = await call('POST', 'admins/invites', cookie, { username });
+    expect(res.statusCode).toBe(200);
+    return res.json();
+  };
+  const accept = (token: string) => call('POST', 'invite/accept', '', { token, password: 'a long enough one' });
+  const list = async (): Promise<AdminList> => (await call('GET', 'admins', cookie)).json();
+
+  it('invites an admin with a link that works once', async () => {
+    cookie = await setup();
+    const { token, id } = await invite('Helper');
+    expect(await list()).toMatchObject({ admins: [{ username: 'owner' }], invites: [{ id, username: 'Helper' }] });
+    // The link itself is never stored or listed.
+    expect(JSON.stringify([await list(), server.ctx.db.select().from(adminInvites).all()])).not.toContain(token);
+    expect((await call('POST', 'invite/check', '', { token })).json()).toEqual({ username: 'Helper', communityName: 'Migos' });
+
+    expect((await call('POST', 'invite/accept', '', { token, password: 'short' })).statusCode).toBe(400);
+    const res = await accept(token);
+    expect(res.json()).toMatchObject({ username: 'Helper', role: 'admin' });
+    expect((await accept(token)).statusCode).toBe(400);
+    expect((await call('GET', 'packs', sessionCookie(res))).statusCode).toBe(200);
+    const login = await call('POST', 'login', '', { username: 'Helper', password: 'a long enough one' });
+    expect(login.statusCode).toBe(200);
+    expect(await list()).toMatchObject({ admins: [{ role: 'owner' }, { role: 'admin' }], invites: [] });
+  });
+
+  it('keeps managing admins to the owner', async () => {
+    cookie = await setup();
+    const helper = sessionCookie(await accept((await invite('Helper')).token));
+    const pending = await invite('Other');
+    const { admins } = await list();
+    for (const [as, status] of [[helper, 403], ['', 401]] as const) {
+      expect((await call('GET', 'admins', as)).statusCode).toBe(status);
+      expect((await call('POST', 'admins/invites', as, { username: 'Friend' })).statusCode).toBe(status);
+      expect((await call('POST', `admins/invites/${pending.id}/renew`, as)).statusCode).toBe(status);
+      expect((await call('DELETE', `admins/invites/${pending.id}`, as)).statusCode).toBe(status);
+      expect((await call('DELETE', `admins/${admins[0]!.id}`, as)).statusCode).toBe(status);
+    }
+    expect((await call('DELETE', `admins/${admins[0]!.id}`, cookie)).statusCode).toBe(409);
+    expect(await list()).toMatchObject({ admins, invites: [{ username: 'Other' }] });
+  });
+
+  it('signs a removed admin out and keeps their work', async () => {
+    cookie = await setup();
+    const owner = cookie;
+    const helper = sessionCookie(await accept((await invite('Helper')).token));
+    cookie = helper;
+    const pack = await createPack();
+    const unused = await uploadFile(server.app, helper, 'x.zip', Buffer.from('x'));
+    cookie = owner;
+    const { admins } = await list();
+    expect((await call('DELETE', `admins/${admins[1]!.id}`, owner)).statusCode).toBe(200);
+    expect((await call('GET', 'packs', helper)).statusCode).toBe(401);
+    expect((await call('POST', 'login', '', { username: 'Helper', password: 'a long enough one' })).statusCode).toBe(401);
+    expect((await call('GET', 'packs', owner)).json()).toMatchObject([{ id: pack.id }]);
+    expect(await readdir(join(server.dir, 'tmp', 'uploads'))).not.toContain(`${unused}.part`);
+  });
+
+  it('stops replaced, cancelled and expired links, and refuses taken names', async () => {
+    cookie = await setup();
+    const first = await invite('Helper');
+    expect((await call('POST', 'admins/invites', cookie, { username: 'helper' })).statusCode).toBe(409);
+    expect((await call('POST', 'admins/invites', cookie, { username: 'OWNER' })).statusCode).toBe(409);
+
+    const second: AdminInviteLink = (await call('POST', `admins/invites/${first.id}/renew`, cookie)).json();
+    expect((await accept(first.token)).statusCode).toBe(400);
+    server.ctx.db.update(adminInvites).set({ expiresAt: '2020-01-01T00:00:00.000Z' }).run();
+    expect((await accept(second.token)).statusCode).toBe(400);
+
+    const third: AdminInviteLink = (await call('POST', `admins/invites/${first.id}/renew`, cookie)).json();
+    await call('DELETE', `admins/invites/${first.id}`, cookie);
+    expect((await accept(third.token)).statusCode).toBe(400);
+    expect((await list()).admins).toHaveLength(1);
   });
 });
 

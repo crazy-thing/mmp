@@ -136,10 +136,13 @@ const setupCode = z.string().trim().min(1).max(64);
 
 export const setupCheckBodySchema = z.object({ code: setupCode });
 
+const newUsername = z.string().trim().min(3, 'Usernames need at least 3 characters').max(32);
+const newPassword = z.string().min(10, 'Passwords need at least 10 characters').max(200);
+
 export const setupBodySchema = z.object({
   code: setupCode,
-  username: z.string().trim().min(3).max(32),
-  password: z.string().min(10).max(200),
+  username: newUsername,
+  password: newPassword,
   communityName: z.string().trim().min(1).max(64),
 });
 
@@ -147,6 +150,34 @@ export const loginBodySchema = z.object({
   username: z.string().trim().min(1).max(32),
   password: z.string().min(1).max(200),
 });
+
+export interface AdminList {
+  admins: (AdminUser & { createdAt: string })[];
+  invites: AdminInvite[];
+}
+
+/** Someone the owner invited who hasn't opened their link yet. */
+export interface AdminInvite {
+  id: string;
+  username: string;
+  expiresAt: string;
+}
+
+/** The token is only ever sent once, when the link is made. */
+export interface AdminInviteLink extends AdminInvite {
+  token: string;
+}
+
+export interface InviteInfo {
+  username: string;
+  communityName: string;
+}
+
+const inviteToken = z.string().min(1).max(200);
+
+export const adminInviteBodySchema = z.object({ username: newUsername });
+export const inviteCheckBodySchema = z.object({ token: inviteToken });
+export const inviteAcceptBodySchema = z.object({ token: inviteToken, password: newPassword });
 
 export interface AdminPack {
   id: string;

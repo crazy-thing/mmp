@@ -28,6 +28,16 @@ export const adminSessions = sqliteTable('admin_sessions', {
   ...timestamps,
 });
 
+/** One-time links for people the owner wants as admins. */
+export const adminInvites = sqliteTable('admin_invites', {
+  id: text('id').primaryKey(),
+  /** sha256 of the token in the link, like sessions. */
+  tokenHash: text('token_hash').notNull().unique(),
+  username: text('username').notNull(),
+  expiresAt: text('expires_at').notNull(),
+  ...timestamps,
+});
+
 export const blobs = sqliteTable('blobs', {
   sha256: text('sha256').primaryKey(),
   sha1: text('sha1').notNull(),

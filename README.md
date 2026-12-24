@@ -15,6 +15,7 @@ The image is published for amd64 and arm64 in two places, with the same tags:
 
 - **Import packs straight from an export.** Upload a Modrinth `.mrpack` or a CurseForge export. MMP reads every file and its hash. Players download mods from Modrinth or CurseForge, and only your own files (configs, overrides) are stored on your server.
 - **Mods that can't be downloaded elsewhere** show up as "Needs Files" on the version. Upload them once and MMP checks they're the right files.
+- **More than one admin.** The owner adds admins under **Settings**; each gets a one-time link to choose their own password.
 - **Stable and dev channels.** "Make Current" publishes a version to everyone. "Make Dev" publishes it only to the players on your DEV Access list, checked through their Minecraft account.
 - **Major and minor releases**, each with its own title, description and changelog, shown in the launcher.
 - **Resumable uploads.** Large uploads pick up where they left off after a dropped connection.

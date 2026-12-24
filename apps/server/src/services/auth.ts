@@ -5,7 +5,7 @@ import { and, eq, gt, lt } from 'drizzle-orm';
 import type { AppContext } from '../context';
 import type { Db } from '../db';
 import { adminSessions, adminUsers, groupMembers, groups } from '../db/schema';
-import { unauthorized } from '../lib/errors';
+import { forbidden, unauthorized } from '../lib/errors';
 import { newToken, nowIso } from '../lib/ids';
 import { verifyPlayerToken } from '../lib/player-token';
 
@@ -26,7 +26,7 @@ declare module 'fastify' {
   }
 }
 
-const hashToken = (token: string) => createHash('sha256').update(token).digest('hex');
+export const hashToken = (token: string) => createHash('sha256').update(token).digest('hex');
 
 export function createAdminSession(db: Db, userId: string): { token: string; expires: Date } {
   const token = newToken();
@@ -66,6 +66,11 @@ export function requireAdmin(ctx: AppContext) {
     if (!row) throw unauthorized('Your session has expired. Sign in again.');
     request.admin = row;
   };
+}
+
+/** Goes after requireAdmin, for what only the owner may do. */
+export async function requireOwner(request: FastifyRequest): Promise<void> {
+  if (request.admin?.role !== 'owner') throw forbidden('Only the owner can do this');
 }
 
 /** Reads an optional player token from `Authorization: Bearer`. Invalid tokens are rejected, not ignored. */

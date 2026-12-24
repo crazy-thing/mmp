@@ -1,4 +1,6 @@
 import type {
+  AdminInviteLink,
+  AdminList,
   AdminPack,
   AdminRelease,
   AdminSettings,
@@ -6,6 +8,7 @@ import type {
   ApiError,
   ChannelName,
   GroupMember,
+  InviteInfo,
   LegacyImportBody,
   LegacyImportStatus,
   LegacyPreview,
@@ -120,20 +123,22 @@ export const api = {
     post<AdminRelease>(`/admin/releases/${id}/missing`, { path, uploadId }),
 
   uploadFile,
-  /** `packId` attaches a screenshot to one pack instead of the server-wide set. */
-  uploadMedia: (file: File, kind: MediaKind, packId?: string) =>
-    request<Media>('POST', `/admin/media?kind=${kind}${packId ? `&pack=${encodeURIComponent(packId)}` : ''}`, file, {
-      'content-type': 'application/octet-stream',
-    }),
-
-  /** Server-wide screenshots, or one pack's when `packId` is given. */
-  listScreenshots: (packId?: string) =>
-    get<Media[]>(`/admin/screenshots${packId ? `?pack=${encodeURIComponent(packId)}` : ''}`),
-  deleteScreenshot: (id: string) => del(`/admin/screenshots/${id}`),
+  uploadMedia: (file: File, kind: MediaKind) =>
+    request<Media>('POST', `/admin/media?kind=${kind}`, file, { 'content-type': 'application/octet-stream' }),
 
   listDevelopers: () => get<GroupMember[]>('/admin/developers'),
   addDeveloper: (username: string) => post<GroupMember>('/admin/developers', { username }),
   removeDeveloper: (uuid: string) => del(`/admin/developers/${uuid}`),
+
+  /** Owner only. */
+  listAdmins: () => get<AdminList>('/admin/admins'),
+  removeAdmin: (id: string) => del(`/admin/admins/${id}`),
+  inviteAdmin: (username: string) => post<AdminInviteLink>('/admin/admins/invites', { username }),
+  /** Replaces the link; the old one stops working. */
+  renewInvite: (id: string) => post<AdminInviteLink>(`/admin/admins/invites/${id}/renew`),
+  cancelInvite: (id: string) => del(`/admin/admins/invites/${id}`),
+  checkInvite: (token: string) => post<InviteInfo>('/admin/invite/check', { token }),
+  acceptInvite: (token: string, password: string) => post<AdminUser>('/admin/invite/accept', { token, password }),
 
   listReports: () => get<ReportSummary[]>('/admin/reports'),
   getReport: (id: string) => get<ReportDetail>(`/admin/reports/${id}`),

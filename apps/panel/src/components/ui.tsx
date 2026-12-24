@@ -1,5 +1,5 @@
 import type { PackStatus } from '@mmp/schema';
-import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from 'react';
+import type { ButtonHTMLAttributes, ComponentProps, ReactNode } from 'react';
 
 /** Framed box used for every section in the main area (Figma "box"). */
 export function Frame({ className = '', children }: { className?: string; children?: ReactNode }) {
@@ -8,7 +8,7 @@ export function Frame({ className = '', children }: { className?: string; childr
 }
 
 /** Text field: 37px tall, 1px #464646 border, as in the Figma forms. */
-export function TextInput({ className = '', ...props }: InputHTMLAttributes<HTMLInputElement>) {
+export function TextInput({ className = '', ...props }: ComponentProps<'input'>) {
   return (
     <input
       {...props}

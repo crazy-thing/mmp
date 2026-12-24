@@ -1,13 +1,14 @@
-import type { AdminSettings, Media, SettingsBody } from '@mmp/schema';
+import type { AdminSettings, SettingsBody } from '@mmp/schema';
 import { Settings as SettingsIcon } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { api, errorMessage } from '../api';
 import { useAuth } from '../auth';
+import Admins from '../components/Admins';
 import LegacyImport from '../components/LegacyImport';
 import ServerStatus from '../components/ServerStatus';
 import Shell, { setPanelAddress } from '../components/Shell';
 import { notify } from '../components/Toast';
-import { CardButton, Checkbox, Empty, Frame, IMAGE_ACCEPT, RemoveButton, TextInput, pickFiles } from '../components/ui';
+import { CardButton, Checkbox, Empty, Frame, TextInput } from '../components/ui';
 
 function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
   return (
@@ -28,7 +29,7 @@ function Section({ title, children, className = '' }: { title: string; children:
   );
 }
 
-/** Server settings, password and the website screenshots. */
+/** Server settings, the signed-in admin's password, other admins and importing from v4. */
 export default function Settings() {
   const { user } = useAuth();
   const [current, setCurrent] = useState<AdminSettings | null>(null);
@@ -38,13 +39,10 @@ export default function Settings() {
   const [clearKey, setClearKey] = useState(false);
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
-  const [shots, setShots] = useState<Media[]>([]);
-  const [removedShots, setRemovedShots] = useState<Set<string>>(new Set());
-  const [newShots, setNewShots] = useState<{ key: string; file: File; url: string }[]>([]);
   const [saving, setSaving] = useState(false);
 
   const load = async () => {
-    const [s, list] = await Promise.all([api.getSettings(), api.listScreenshots()]);
+    const s = await api.getSettings();
     setCurrent(s);
     setCommunityName(s.communityName);
     setPublicUrl(s.publicUrl);
@@ -52,9 +50,6 @@ export default function Settings() {
     setClearKey(false);
     setCurrentPassword('');
     setNewPassword('');
-    setShots(list);
-    setRemovedShots(new Set());
-    setNewShots([]);
   };
 
   useEffect(() => {
@@ -73,8 +68,6 @@ export default function Settings() {
       else if (curseforgeApiKey.trim()) body.curseforgeApiKey = curseforgeApiKey.trim();
       const saved = await api.updateSettings(body);
       setPanelAddress(saved.publicUrl);
-      for (const id of removedShots) await api.deleteScreenshot(id);
-      for (const shot of newShots) await api.uploadMedia(shot.file, 'screenshot');
       if (newPassword) await api.changePassword(currentPassword, newPassword);
       await load();
       notify('Settings saved', 'success');
@@ -88,16 +81,6 @@ export default function Settings() {
   const discard = () => {
     load().catch((err) => notify(errorMessage(err)));
   };
-
-  const addShots = async () => {
-    const files = await pickFiles(IMAGE_ACCEPT, true);
-    setNewShots((prev) => [...prev, ...files.map((file) => ({ key: `${file.name}-${Math.random()}`, file, url: URL.createObjectURL(file) }))]);
-  };
-
-  const visibleShots = [
-    ...shots.filter((s) => !removedShots.has(s.id)).map((s) => ({ key: s.id, url: s.url, remove: () => setRemovedShots((p) => new Set(p).add(s.id)) })),
-    ...newShots.map((s) => ({ key: s.key, url: s.url, remove: () => setNewShots((p) => p.filter((x) => x.key !== s.key)) })),
-  ];
 
   const sidebar = (
     <div className="relative h-[158px] w-[368px] shrink-0 rounded-[25px] bg-mm-frame">
@@ -182,25 +165,14 @@ export default function Settings() {
               </div>
             </Section>
 
+            {user?.role === 'owner' && (
+              <Section title="Admins" className="col-span-2">
+                <Admins publicUrl={current.publicUrl} />
+              </Section>
+            )}
+
             <Section title="Import From the Old Panel" className="col-span-2">
               <LegacyImport hasCurseforgeApiKey={current.hasCurseforgeApiKey} />
-            </Section>
-
-            <Section title="Website Screenshots" className="col-span-2">
-              <p className="-mt-[10px] mb-[16px] text-[15px] text-mm-muted">
-                Shown on your community website. The launcher shows each player's own screenshots instead.
-              </p>
-              <div className="flex flex-wrap gap-[12px]">
-                {visibleShots.map((shot) => (
-                  <div key={shot.key} className="group relative h-[172px] w-[306px] overflow-hidden rounded-[25px] bg-mm-surface">
-                    <img src={shot.url} alt="" className="size-full object-cover" />
-                    <RemoveButton label="Remove screenshot" onClick={shot.remove} className="absolute right-[12px] top-[12px] opacity-0 group-hover:opacity-100" />
-                  </div>
-                ))}
-                <button type="button" onClick={addShots} aria-label="Add screenshots" className="group">
-                  <img src="/ui/add-screenshot.svg" alt="" width={306} height={172} className="transition group-hover:brightness-125" />
-                </button>
-              </div>
             </Section>
           </div>
         </div>

@@ -37,12 +37,14 @@ export function AuthField({
   onChange,
   type = 'text',
   autoComplete,
+  readOnly,
 }: {
   label: string;
   value: string;
   onChange: (value: string) => void;
   type?: string;
   autoComplete?: string;
+  readOnly?: boolean;
 }) {
   return (
     <label className="flex flex-col gap-[8px]">
@@ -51,8 +53,9 @@ export function AuthField({
         type={type}
         value={value}
         autoComplete={autoComplete}
+        readOnly={readOnly}
         onChange={(e) => onChange(e.target.value)}
-        className="h-[44px] rounded-[2px] border border-mm-line bg-mm-bg px-[12px] text-[19px] text-white outline-none focus:border-mm-accent"
+        className="h-[44px] rounded-[2px] border border-mm-line bg-mm-bg px-[12px] text-[19px] text-white outline-none focus:border-mm-accent read-only:text-mm-muted"
       />
     </label>
   );
