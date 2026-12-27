@@ -24,7 +24,7 @@ function FadingName({ children }: { children: string }) {
   return (
     <p
       ref={ref}
-      title={children}
+      data-truncates
       className="w-[259px] overflow-hidden whitespace-nowrap text-[20px] font-bold leading-[1.2]"
       style={overflows ? { maskImage: 'linear-gradient(90deg, #000 68%, transparent)', WebkitMaskImage: 'linear-gradient(90deg, #000 68%, transparent)' } : undefined}
     >

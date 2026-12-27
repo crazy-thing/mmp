@@ -4,6 +4,7 @@ import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router';
 import { AuthProvider, RequireAdmin } from './auth';
 import Stage from './components/Stage';
 import Toasts from './components/Toast';
+import TruncationTip from './components/TruncationTip';
 import './index.css';
 import { PacksProvider } from './packs';
 import Access from './pages/Access';
@@ -54,6 +55,7 @@ createRoot(document.getElementById('root')!).render(
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
           <Toasts />
+          <TruncationTip />
         </Stage>
       </AuthProvider>
     </BrowserRouter>

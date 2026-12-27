@@ -119,7 +119,7 @@ function Stat({ label, value, width }: { label: string; value: string; width: nu
   return (
     <div className="pr-[20px]" style={{ width }}>
       <p className="text-[22px] font-light leading-none text-[#d0d0d0]">{label}</p>
-      <p className="mt-[7px] truncate text-[25px] font-semibold uppercase leading-none">{value}</p>
+      <p className="mt-[7px] truncate text-[22px] font-semibold uppercase leading-none">{value}</p>
     </div>
   );
 }

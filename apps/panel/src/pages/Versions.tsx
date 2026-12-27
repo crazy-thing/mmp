@@ -1,4 +1,4 @@
-import { sortByVersionDesc, type AdminPack, type AdminRelease, type ChannelName } from '@mmp/schema';
+import type { AdminPack, AdminRelease, ChannelName } from '@mmp/schema';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router';
 import { api, errorMessage, mediaUrl } from '../api';
@@ -8,6 +8,7 @@ import { notify } from '../components/Toast';
 import { ChangelogListItem, importLabel, majorStyle, releaseTitle } from '../components/ReleaseCards';
 import { usePolling, useRefreshOnFocus } from '../hooks';
 import { usePacks } from '../packs';
+import { sortByDateDesc } from '../release-date';
 
 
 function formatBytes(bytes: number): string {
@@ -44,7 +45,7 @@ export default function Versions() {
   useRefreshOnFocus(load);
   usePolling(releases.some((r) => r.status === 'importing'), 1500, load);
 
-  const sorted = sortByVersionDesc(releases);
+  const sorted = sortByDateDesc(releases);
   const selected = sorted.find((r) => r.id === selectedId) ?? sorted[0] ?? null;
 
   if (loaded && !pack) return <Navigate to="/" replace />;
