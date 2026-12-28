@@ -1,5 +1,5 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-import { LAUNCHER_DOWNLOADS, connectLink } from '@mmp/schema';
+import { LAUNCHER_CHANGELOG, LAUNCHER_DOWNLOADS, connectLink } from '@mmp/schema';
 import type { AppContext } from '../context';
 
 const escapeHtml = (text: string) =>
@@ -20,14 +20,9 @@ export async function joinRoutes(app: FastifyInstance, ctx: AppContext) {
     const name = escapeHtml(ctx.settings.get('communityName'));
     const server = serverUrl(ctx, request);
     const open = escapeHtml(connectLink(server));
-    const downloads = LAUNCHER_DOWNLOADS
-      ? `<div class="downloads">
-          <a class="button" href="${escapeHtml(LAUNCHER_DOWNLOADS.windows)}">Download for Windows</a>
-          <a class="button" href="${escapeHtml(LAUNCHER_DOWNLOADS.mac)}">Download for macOS</a>
-          <a class="button" href="${escapeHtml(LAUNCHER_DOWNLOADS.linux)}">Download for Linux</a>
-        </div>
-        <p class="step">Already installed? Open it straight to ${name}:</p>`
-      : `<p class="step">The launcher download isn't available yet. If you already have the launcher:</p>`;
+    const downloads = LAUNCHER_DOWNLOADS.map(
+      ({ system, url }) => `<a class="button" href="${escapeHtml(url)}">Download for ${escapeHtml(system)}</a>`,
+    ).join('\n    ');
 
     reply.header('content-type', 'text/html; charset=utf-8');
     reply.header('content-security-policy', "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'");
@@ -59,7 +54,11 @@ export async function joinRoutes(app: FastifyInstance, ctx: AppContext) {
 <main>
   <h1>${name}</h1>
   <p>Install the launcher to play ${name}'s modpacks.</p>
-  ${downloads}
+  <div class="downloads">
+    ${downloads}
+    <a class="button" href="${escapeHtml(LAUNCHER_CHANGELOG)}" target="_blank" rel="noreferrer">Read the changelog</a>
+  </div>
+  <p class="step">Already installed? Open it straight to ${name}:</p>
   <a class="button primary" href="${open}">Open in launcher</a>
   <p class="step">Or add this server address in the launcher:</p>
   <code>${escapeHtml(server)}</code>

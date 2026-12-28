@@ -1,4 +1,4 @@
-import { LAUNCHER_DOWNLOADS, connectLink, type AdminSettings } from '@mmp/schema';
+import { LAUNCHER_CHANGELOG, LAUNCHER_DOWNLOADS, connectLink, type AdminSettings } from '@mmp/schema';
 import { Copy, Rocket } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
@@ -129,18 +129,14 @@ export default function Launcher() {
             </Section>
 
             <Section title="Launcher Downloads" className="col-span-2">
-              {LAUNCHER_DOWNLOADS ? (
-                <div className="grid grid-cols-3 gap-[16px]">
-                  <CopyField label="Windows" value={LAUNCHER_DOWNLOADS.windows} />
-                  <CopyField label="macOS" value={LAUNCHER_DOWNLOADS.mac} />
-                  <CopyField label="Linux" value={LAUNCHER_DOWNLOADS.linux} />
-                </div>
-              ) : (
-                <p className="text-[17px] leading-[1.45] text-[#ccc]">
-                  Launcher downloads aren't published yet. When they are, they'll appear here and on your join page
-                  automatically. Players who already have the launcher can use the join page now.
-                </p>
-              )}
+              <div className="flex flex-col gap-[20px]">
+                {LAUNCHER_DOWNLOADS.map(({ system, url }) => (
+                  <CopyField key={system} label={system} hint="Always downloads the newest launcher." value={url} />
+                ))}
+                <a href={LAUNCHER_CHANGELOG} target="_blank" rel="noreferrer" className="text-[17px] text-mm-accent underline">
+                  Read the launcher changelog on GitHub
+                </a>
+              </div>
             </Section>
           </div>
         </div>

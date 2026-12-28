@@ -65,6 +65,13 @@ describe('system routes', () => {
     expect(res.body).toContain('mml://connect?server=https%3A%2F%2Fpacks.example.com');
   });
 
+  it('offers the newest launcher and its changelog on the join page', async () => {
+    server = await createTestServer();
+    const { body } = await server.app.inject({ url: '/join' });
+    expect(body).toMatch(/href="https:\/\/github\.com\/crazy-thing\/mml\/releases\/latest\/download\/MML-Setup\.exe">Download for Windows</);
+    expect(body).toMatch(/href="https:\/\/github\.com\/crazy-thing\/mml\/releases\/latest"[^>]*>Read the changelog</);
+  });
+
   it('runs health checks for admins only', async () => {
     const offline = (async () => {
       throw new Error('offline');
